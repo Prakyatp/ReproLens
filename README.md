@@ -6,6 +6,8 @@ code repository it points at and the data archives it cites. It then reports
 what a reproduction needs, what the paper never says, and where it said each
 thing: document, page, section and quote.
 
+![The landing page](docs/landing.png)
+
 ![The result page for MATES (Nat Commun 2024)](docs/result.png)
 
 It scores what is *documented*, not whether the code runs: nothing in a paper,
