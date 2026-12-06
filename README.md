@@ -1,17 +1,43 @@
-# ReproLens
+<p align="center">
+  <img src="docs/banner.png" alt="ReproLens: what would reproducing this paper take?" width="100%">
+</p>
 
-**What would reproducing this paper take?** Drop in a scientific paper and
-ReproLens reads its text, scanned pages, figures, tables and supplements, the
-code repository it points at and the data archives it cites. It then reports
-what a reproduction needs, what the paper never says, and where it said each
-thing: document, page, section and quote.
+<p align="center">
+  <a href="https://github.com/Prakyatp/ReproLens/actions/workflows/tests.yml"><img src="https://github.com/Prakyatp/ReproLens/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0b6e6e" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/python-3.11-0b6e6e" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/docker-ready-0b6e6e" alt="Docker ready">
+  <img src="https://img.shields.io/badge/tests-479-0b6e6e" alt="479 tests">
+</p>
 
-![The landing page](docs/landing.png)
+<p align="center">
+  <b>Drop in a scientific paper.</b> ReproLens reads its text, scanned pages, figures, tables and
+  supplements, the code repository it points at and the data archives it cites. It reports what a
+  reproduction needs, what the paper never says, and where it said each thing.
+</p>
 
-![The result page for MATES (Nat Commun 2024)](docs/result.png)
+<p align="center">
+  <img src="docs/demo.gif" alt="Dropping in a paper, running the audit, and reading the result" width="90%">
+</p>
 
 It scores what is *documented*, not whether the code runs: nothing in a paper,
 or in any repository it points at, is ever executed.
+
+## A look around
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/landing.png" alt="The landing page"><br><sub><b>One question, one drop zone.</b> PDF or JATS XML, plus any supplementary files.</sub></td>
+    <td width="50%"><img src="docs/running.png" alt="The audit in progress"><br><sub><b>Every channel reports as it runs.</b> Figures are read by a local vision model.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/result.png" alt="The result page for MATES"><br><sub><b>A score, never without its coverage.</b> Problems by severity, each channel's status.</sub></td>
+    <td width="50%"><img src="docs/figures.png" alt="The figures tab"><br><sub><b>Figures, checked against the text.</b> What the model read, and how much the text confirms.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/result-dark.png" alt="The result page in dark mode"><br><sub><b>Light and dark,</b> from the same page. The example throughout is MATES (Nat Commun 2024).</sub></td>
+  </tr>
+</table>
 
 ## Quickstart
 
@@ -40,8 +66,8 @@ uv run python -m app.server                     # http://localhost:8765
 
 ```bash
 uv run python audit.py paper.pdf --supplement S1_Table.xlsx --out output/
-# output/<paper>/report.md      the report
-# output/<paper>/links.json     every finding, with provenance
+# output/<paper>/report.md        the report
+# output/<paper>/links.json       every finding, with provenance
 # output/<paper>/assessment.json  score, coverage, issues
 ```
 
@@ -147,6 +173,7 @@ reprolens/scoring/       the rubric
 reprolens/reporting/     view model and Markdown report
 benchmark/               ground truth (Tier 1) and worksheets (Tier 2)
 docs/design-notes.md     why each rule is the way it is
+docs/blueprint.md        the original plan
 ```
 
 ## Development
@@ -160,6 +187,8 @@ uv run python check.py                    # grade against the benchmark
 
 The journal PDFs are not redistributable, so `data/papers/` is gitignored; the
 tests that need them skip without them. [`docs/design-notes.md`](docs/design-notes.md)
-has the full engineering record, and
-[`ReproLens_Project_Blueprint.md`](ReproLens_Project_Blueprint.md) the original
-plan.
+has the full engineering record.
+
+## License
+
+[MIT](LICENSE) © 2026 Prakyat Prakash

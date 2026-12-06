@@ -2,7 +2,7 @@
 
 The engineering record behind the [README](../README.md): why each channel,
 rule and number is the way it is, and the bug that taught it. Section numbers
-(§) refer to [`ReproLens_Project_Blueprint.md`](../ReproLens_Project_Blueprint.md).
+(§) refer to [`blueprint.md`](blueprint.md).
 
 ## The product
 
