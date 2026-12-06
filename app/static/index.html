@@ -14,50 +14,52 @@
      it in tabs, every identifier set in monospace because an accession is a
      code and should look like one. */
   :root {
-    --bg: #f6f5f0;
-    --bg-2: #efede6;
+    --bg: #fafafa;
+    --bg-2: #f4f4f5;
     --panel: #ffffff;
-    --ink: #1a222d;
-    --ink-2: #4a5563;
-    --ink-3: #7b8694;
-    --line: #dedbd2;
-    --line-2: #ebe9e2;
-    --accent: #0b6e6e;
+    --ink: #09090b;
+    --ink-2: #52525b;
+    --ink-3: #8a8a93;
+    --line: #e4e4e7;
+    --line-2: #efeff1;
+    --accent: #0f766e;
     --accent-ink: #ffffff;
-    --accent-soft: #e2f0ef;
-    --ok: #2f6f4f;
-    --ok-soft: #e4f0e9;
-    --warn: #a3660c;
-    --warn-soft: #f7ecd6;
-    --bad: #a82a2a;
-    --bad-soft: #f6e2e2;
-    --hatch: repeating-linear-gradient(135deg, #cfd7d7 0 5px, transparent 5px 10px);
+    --accent-soft: #ecf7f5;
+    --ok: #15803d;
+    --ok-soft: #ecfdf3;
+    --warn: #b45309;
+    --warn-soft: #fff7ed;
+    --bad: #b91c1c;
+    --bad-soft: #fef2f2;
+    --hatch: repeating-linear-gradient(135deg, #d4d4d8 0 4px, transparent 4px 8px);
     --shadow-sm: 0 1px 2px rgba(26, 34, 45, 0.05);
     --shadow: 0 1px 2px rgba(26, 34, 45, 0.05), 0 10px 30px -8px rgba(26, 34, 45, 0.10);
     --display: "Geist", "Helvetica Neue", Arial, sans-serif;
     --sans: "Geist", "Helvetica Neue", Arial, sans-serif;
     --mono: "Geist Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-    --radius: 12px;
+    --radius: 10px;
+    --cta: #09090b;
+    --cta-ink: #fafafa;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #11161d; --bg-2: #161c24; --panel: #19202a; --ink: #e8ebee; --ink-2: #b3bcc7; --ink-3: #7f8a97;
-      --line: #2a3340; --line-2: #222a35; --accent: #3fb3b0; --accent-ink: #0d1418;
-      --accent-soft: #19302f; --ok: #6fc396; --ok-soft: #1c3128; --warn: #e2b062;
-      --warn-soft: #3a2d14; --bad: #ef8585; --bad-soft: #3d1f1f;
-      --hatch: repeating-linear-gradient(135deg, #3a4752 0 5px, transparent 5px 10px);
+      --bg: #09090b; --bg-2: #111113; --panel: #0f0f12; --ink: #fafafa; --ink-2: #a1a1aa; --ink-3: #71717a;
+      --line: #26262b; --line-2: #1c1c20; --accent: #2dd4bf; --accent-ink: #042f2e;
+      --accent-soft: #0b2523; --ok: #4ade80; --ok-soft: #0f2418; --warn: #fbbf24;
+      --warn-soft: #2a1f08; --bad: #f87171; --bad-soft: #2a1111; --cta: #fafafa; --cta-ink: #09090b;
+      --hatch: repeating-linear-gradient(135deg, #3f3f46 0 4px, transparent 4px 8px);
       --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
       --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 30px -8px rgba(0,0,0,0.45);
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #11161d; --bg-2: #161c24; --panel: #19202a; --ink: #e8ebee; --ink-2: #b3bcc7; --ink-3: #7f8a97;
-    --line: #2a3340; --line-2: #222a35; --accent: #3fb3b0; --accent-ink: #0d1418;
-    --accent-soft: #19302f; --ok: #6fc396; --ok-soft: #1c3128; --warn: #e2b062;
-    --warn-soft: #3a2d14; --bad: #ef8585; --bad-soft: #3d1f1f;
-    --hatch: repeating-linear-gradient(135deg, #3a4752 0 5px, transparent 5px 10px);
+    --bg: #09090b; --bg-2: #111113; --panel: #0f0f12; --ink: #fafafa; --ink-2: #a1a1aa; --ink-3: #71717a;
+    --line: #26262b; --line-2: #1c1c20; --accent: #2dd4bf; --accent-ink: #042f2e;
+    --accent-soft: #0b2523; --ok: #4ade80; --ok-soft: #0f2418; --warn: #fbbf24;
+    --warn-soft: #2a1f08; --bad: #f87171; --bad-soft: #2a1111; --cta: #fafafa; --cta-ink: #09090b;
+    --hatch: repeating-linear-gradient(135deg, #3f3f46 0 4px, transparent 4px 8px);
     --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
     --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 30px -8px rgba(0,0,0,0.45);
     color-scheme: dark;
@@ -396,6 +398,67 @@
     .sev .n { font-size: 30px; }
     .run-top { padding: 18px; } .stage { padding: 10px 18px; } .stage::after { left: 31px; } .run-foot { padding: 12px 18px; }
   }
+
+  /* ---------- refinements ----------
+     Borders, not fills, separate surfaces; hierarchy comes from weight and
+     colour before size; one solid ink action per screen; spacing on a 4px grid. */
+  body { font-size: 14px; line-height: 1.55; font-feature-settings: "ss01", "cv11"; }
+  .mono, code, .clock, .stage .detail, .sev .n, .score-num, .kpi .n { font-variant-numeric: tabular-nums; }
+
+  /* top bar: translucent, hairline */
+  .topbar { background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: saturate(1.6) blur(12px); }
+  .bar { height: 56px; }
+  .wordmark { font-size: 18px; letter-spacing: -0.03em; }
+  .chip { font-size: 12px; padding: 3px 10px; background: transparent; }
+
+  /* buttons: solid ink primary, 8px radius instead of pills */
+  .btn { border-radius: 8px; padding: 9px 16px; font-size: 14px; background: var(--cta); color: var(--cta-ink); }
+  .btn.ghost { background: var(--panel); color: var(--ink); }
+  .btn.small { padding: 6px 12px; font-size: 13px; }
+
+  /* landing: bigger, tighter display type on a faint dot grid */
+  .landing .center { position: relative; }
+  body:has(main.landing:not([hidden])) {
+    background:
+      radial-gradient(60% 45% at 50% 30%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+      radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.2px) 0 0 / 22px 22px,
+      var(--bg);
+  }
+  .landing h1 { font-size: clamp(40px, 6vw, 68px); letter-spacing: -0.045em; line-height: 1.02; font-weight: 600; }
+  .landing .lede { font-size: 16px; color: var(--ink-2); }
+  .drop { border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); box-shadow: 0 1px 0 var(--line), 0 20px 50px -30px rgba(0,0,0,.25); }
+  .drop .big { font-size: 20px; letter-spacing: -0.02em; }
+  .supp { border-radius: 10px; }
+  .reads { font-size: 13.5px; }
+
+  /* result: weight and colour carry hierarchy, not size */
+  .result-head h1 { font-size: 32px; letter-spacing: -0.035em; }
+  .card { border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+  .card-k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .score-num { font-size: 76px; letter-spacing: -0.055em; }
+  .score-text .what { font-size: 17px; letter-spacing: -0.01em; }
+  .band { height: 22px; border-radius: 6px; margin-top: 22px; }
+  .band .lbl { font-size: 11.5px; padding: 0 10px; }
+  .sev > div { background: transparent; border: 1px solid var(--line); border-radius: 10px; }
+  .sev .n { font-size: 32px; letter-spacing: -0.04em; }
+  .read-list li { border-top: 1px solid var(--line-2); font-size: 13px; }
+
+  /* tabs: segmented pill bar */
+  .tabs-wrap { background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); padding: 8px 0; }
+  .tabs { border: 1px solid var(--line); background: var(--bg-2); border-radius: 10px; padding: 3px; gap: 2px; width: max-content; max-width: 100%; }
+  .tab { border: 0; border-radius: 7px; padding: 6px 12px; font-size: 13px; margin: 0; }
+  .tab[aria-selected="true"] { background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+
+  /* folding sections */
+  .group { border-radius: 12px; }
+  .group h3 { font-size: 15px; letter-spacing: -0.01em; }
+  .group > summary { padding: 12px 16px; }
+  .kind > summary { font-size: 13.5px; padding: 9px 6px 9px 28px; }
+  .kind > summary .chev { top: 11px; }
+  .item { border-radius: 8px; padding: 12px 16px 12px 18px; }
+  .item::before { width: 3px; }
+  .item .t code { font-size: 14px; }
+  .panel-note { font-size: 13px; }
 </style>
 </head>
 <body>
