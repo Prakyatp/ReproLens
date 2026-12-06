@@ -297,9 +297,25 @@
   .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
   .tab .n { color: var(--ink-3); font-weight: 400; margin-left: 5px; font-variant-numeric: tabular-nums; }
   .panel-note { color: var(--ink-3); font-size: 13.5px; margin: 0 0 18px; max-width: 72ch; }
-  .group { margin-bottom: 30px; }
-  .group h3 { font-family: var(--display); font-size: 21px; margin-bottom: 12px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .group h3 .n { font-family: var(--sans); color: var(--ink-3); font-weight: 400; font-size: 13px; }
+  /* Every heading in a panel folds, closed by default: the panel reads as a
+     list of what is wrong, and one click opens the part you came for. */
+  .panel-tools { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .panel-tools .panel-note { margin: 0; }
+  .panel-tools .btn { white-space: nowrap; flex: none; }
+  .group { margin-bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: var(--radius); }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group > summary:hover { background: var(--bg-2); }
+  .group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .group h3 { flex: 1; font-family: var(--display); font-size: 17px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .group h3 .n { font-family: var(--sans); color: var(--ink-3); font-weight: 400; font-size: 13px; letter-spacing: 0; }
+  .group .sdot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); flex: none; }
+  .group .sdot.hard_blocker, .group .sdot.absent { background: var(--bad); } .group .sdot.major { background: var(--warn); } .group .sdot.ok { background: var(--ok); }
+  .group .chev, .kind .chev { width: 16px; height: 16px; flex: none; color: var(--ink-3); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+  .group[open] > summary .chev { transform: rotate(90deg); }
+  .group[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .group-body { padding: 0 18px 10px; }
+  .group-body .item, .group-body .scroll { background: var(--bg); }
   .items { display: flex; flex-direction: column; gap: 8px; }
   .item { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px 14px 20px;  }
   .item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ink-3); }
@@ -319,10 +335,19 @@
   .mention { font-size: 13px; color: var(--ink-2); padding: 7px 12px; border-radius: 8px; background: var(--bg); line-height: 1.55; }
   .mention b { display: inline-block; color: var(--ink-3); font-weight: 500; font-size: 11.5px; letter-spacing: .02em; margin-right: 6px; }
   .mention q { quotes: "“" "”"; }
-  .kind { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 18px 0 8px; font-size: 14px; }
-  .group h3 + .kind { margin-top: 4px; }
+  .kind { border-top: 1px solid var(--line-2); }
+  .kind:last-child { padding-bottom: 0; }
+  .kind > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; padding: 11px 6px 11px 28px; position: relative; font-size: 14.5px; border-radius: 8px; }
+  .kind > summary::-webkit-details-marker { display: none; }
+  .kind > summary:hover { background: var(--bg-2); }
+  .kind > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .kind > summary .chev { position: absolute; left: 6px; top: 13px; width: 14px; height: 14px; }
+  .kind[open] > summary .chev { transform: rotate(90deg); }
+  .kind[open] > .items { padding: 2px 0 14px 28px; }
   .kind-name { font-weight: 600; color: var(--ink); }
-  .kind .n { color: var(--ink-3); font-size: 12.5px; font-family: var(--mono); }
+  .kind .count { color: var(--ink-2); font-size: 13px; }
+  .kind .n { flex-basis: 100%; color: var(--ink-3); font-size: 12.5px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kind[open] .n { display: none; }
   .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
   .table tr:last-child td { border-bottom: 0; }
@@ -390,6 +415,7 @@
     <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   </defs>
 </svg>
 
@@ -476,7 +502,7 @@
       <div class="sub" id="r-sub"></div>
     </div>
     <div class="acts">
-      <button class="btn ghost" id="download" type="button">Download report</button>
+      <button class="btn ghost" id="download" type="button">Download PDF</button>
       <button class="btn ghost" id="another" type="button">Another paper</button>
     </div>
   </div>
@@ -624,11 +650,9 @@
   $('run').addEventListener('click', start);
   $('another').addEventListener('click', reset);
   $('download').addEventListener('click', () => {
-    const blob = new Blob([reportMarkdown || ''], { type: 'text/markdown' });
-    const a = el('a'); a.href = URL.createObjectURL(blob);
-    a.download = ((job && job.name) || 'paper').replace(/\.[^.]+$/, '') + '-reprolens.md';
+    if (!job) return;
+    const a = el('a'); a.href = `/api/audits/${job.id}/report.pdf`; a.download = '';
     document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   $('cancel').addEventListener('click', async () => { if (job) await fetch(`/api/audits/${job.id}`, { method: 'DELETE' }); reset(); });
 
@@ -875,21 +899,42 @@
     }
     return card;
   }
-  function heading(title, n, cls) {
-    const h = el('h3');
-    h.append(title, el('span', 'n', n));
-    return h;
+  // A folding section: the summary carries the heading and its count, and
+  // section(...).body is where its contents go.
+  function section(title, n, cls) {
+    const d = el('details', 'group'); const s = el('summary');
+    const h = el('h3'); h.append(title, el('span', 'n', n));
+    s.append(icon('chev', 'chev'), el('span', 'sdot ' + (cls || '')), h);
+    const body = el('div', 'group-body'); d.append(s, body); d.body = body;
+    return d;
   }
   function group(panel, title, n, nodes, cls) {
     if (!nodes.length) return;
-    const g = el('div', 'group'); g.append(heading(title, `(${n})`, cls));
-    const list = el('div', 'items'); nodes.forEach((x) => list.append(x)); g.append(list); panel.append(g);
+    const g = section(title, `(${n})`, cls);
+    const list = el('div', 'items'); nodes.forEach((x) => list.append(x)); g.body.append(list); panel.append(g);
+  }
+  // The panel's note, with one button that opens or closes every section in it.
+  function intro(panel, text) {
+    const bar = el('div', 'panel-tools'); bar.append(el('p', 'panel-note', text));
+    const btn = el('button', 'btn ghost small', 'Expand all'); btn.type = 'button';
+    btn.addEventListener('click', () => {
+      const all = [...panel.querySelectorAll('details.group, details.kind')];
+      const open = !all.every((d) => d.open);
+      all.forEach((d) => { d.open = open; });
+    });
+    panel.addEventListener('toggle', () => {
+      const all = [...panel.querySelectorAll('details.group, details.kind')];
+      btn.textContent = all.length && all.every((d) => d.open) ? 'Collapse all' : 'Expand all';
+      btn.hidden = !all.length;
+    }, true);
+    bar.append(btn); panel.append(bar);
+    queueMicrotask(() => { btn.hidden = !panel.querySelector('details.group, details.kind'); });
   }
 
   // The real renderers (the tab builder calls render(panel) after clearing it).
   const renderers = {
     renderMissing(m, panel) {
-      panel.append(el('p', 'panel-note', 'Everything a reproduction needs that this paper does not supply — each with the link the paper gave, where it gave one, and the place in the paper that named it.'));
+      intro(panel, 'Everything a reproduction needs that this paper does not supply — each with the link the paper gave, where it gave one, and the place in the paper that named it. Open a heading to see its items.');
       if (m.datasets_not_looked_up) {
         const n = el('div', 'notice'); n.append(el('b', '', 'Datasets were not looked up on this run'), ', so nothing below says whether a dataset actually exists. ' + m.resolution_notes.join(' ')); panel.append(n);
       }
@@ -898,32 +943,35 @@
         // One heading per problem, its items beneath it: the counts above are
         // problems, so the list is laid out the same way.
         const word = g.label.replace(/ issue$/, ' problem');
-        const wrap = el('div', 'group');
-        wrap.append(heading(word.charAt(0).toUpperCase() + word.slice(1) + (g.problems === 1 ? '' : 's'), `${g.problems} · ${plural(g.items.length, 'item')}`, g.severity));
+        const wrap = section(word.charAt(0).toUpperCase() + word.slice(1) + (g.problems === 1 ? '' : 's'), `${g.problems} · ${plural(g.items.length, 'item')}`, g.severity);
         const byKind = new Map();
         for (const it of g.items) { if (!byKind.has(it.note)) byKind.set(it.note, []); byKind.get(it.note).push(it); }
+        // The severity stays open; each kind of problem under it folds, so
+        // "software version missing" is one click rather than a scroll.
+        wrap.open = true;
         for (const [kind, items] of byKind) {
-          const k = el('div', 'kind'); k.append(el('span', 'kind-name', kind.charAt(0).toUpperCase() + kind.slice(1)));
-          if (items.length > 1) k.append(el('span', 'n', items.map((x) => x.title).join(', ')));
-          wrap.append(k);
-          const list = el('div', 'items'); items.forEach((it) => list.append(itemCard({ ...it, note: '' }, g.severity))); wrap.append(list);
+          const k = el('details', 'kind'); const s = el('summary');
+          s.append(icon('chev', 'chev'), el('span', 'kind-name', kind.charAt(0).toUpperCase() + kind.slice(1)), el('span', 'count', plural(items.length, 'item')));
+          s.append(el('span', 'n', items.map((x) => x.title).join(', ')));
+          const list = el('div', 'items'); items.forEach((it) => list.append(itemCard({ ...it, note: '' }, g.severity)));
+          k.append(s, list); wrap.body.append(k);
         }
         panel.append(wrap);
       }
       if (!m.datasets.length && !m.issues.length) panel.append(el('div', 'good', 'Nothing was flagged. That is a finding about the paper, not a default — see Score detail for what was checked.'));
     },
     renderPresent(p, panel) {
-      panel.append(el('p', 'panel-note', 'What the paper does supply, with the link it gave and where it said so.'));
+      intro(panel, 'What the paper does supply, with the link it gave and where it said so. Open a heading to see its items.');
       group(panel, 'Datasets confirmed in the archive', p.datasets.length, p.datasets.map((d) => itemCard(d, 'ok')), 'ok');
       group(panel, 'Code repositories the paper points at', p.repositories.length, p.repositories.map((d) => itemCard(d, 'ok')), 'ok');
       group(panel, 'Archived data and artifacts', p.archives.length, p.archives.map((d) => itemCard(d, 'ok')), 'ok');
       if (p.pinned_software.length) {
-        const g = el('div', 'group'); g.append(heading('Software pinned to a version', `(${p.pinned_software.length})`, 'ok'));
-        g.append(table(['Name', 'Version', 'Kind', 'Where', 'Evidence'], p.pinned_software.map((s) => [code(s.name), code(s.version), s.kind, s.where, s.evidence]))); panel.append(g);
+        const g = section('Software pinned to a version', `(${p.pinned_software.length})`, 'ok');
+        g.body.append(table(['Name', 'Version', 'Kind', 'Where', 'Evidence'], p.pinned_software.map((s) => [code(s.name), code(s.version), s.kind, s.where, s.evidence]))); panel.append(g);
       }
       if (p.settings.length) {
-        const g = el('div', 'group'); g.append(heading('Parameter values the paper states', `(${p.settings.length})`, 'ok'));
-        g.append(table(['Parameter', 'Value', 'Evidence'], p.settings.map((s) => [s.name, code(s.value), s.evidence]))); panel.append(g);
+        const g = section('Parameter values the paper states', `(${p.settings.length})`, 'ok');
+        g.body.append(table(['Parameter', 'Value', 'Evidence'], p.settings.map((s) => [s.name, code(s.value), s.evidence]))); panel.append(g);
       }
       if (!p.count) panel.append(el('div', 'empty', 'Nothing in this list. See "What this audit could not do" above before reading that as a verdict.'));
     },
@@ -983,26 +1031,26 @@
       if (s.inventory === 'inventory_unavailable') panel.append(el('p', 'panel-note', 'A PDF carries no supplement manifest, so which files the paper published could not be listed. This is a limit of the input, not a paper that published none. Drop the supplementary files beside the paper to have them read.'));
       const received = s.received_files || [];
       if (received.length) {
-        const g = el('div', 'group'); g.append(heading('Files supplied with the paper', `(${received.length})`));
-        g.append(table(['File', 'Read as', 'Pages', 'Characters', 'Answers to', 'Note'], received.map((r) => [code(r.filename), r.readable ? pill('ok', r.backend) : pill('bad', 'not read'), r.pages || '', r.chars || '', (r.covers || []).join(', '), r.note || '']))); panel.append(g);
+        const g = section('Files supplied with the paper', `(${received.length})`); g.open = true;
+        g.body.append(table(['File', 'Read as', 'Pages', 'Characters', 'Answers to', 'Note'], received.map((r) => [code(r.filename), r.readable ? pill('ok', r.backend) : pill('bad', 'not read'), r.pages || '', r.chars || '', (r.covers || []).join(', '), r.note || '']))); panel.append(g);
       }
       const refs = (s.references || []).filter((r) => r.in_methods);
       if (refs.length) {
         const covered = new Set(received.filter((r) => r.readable).flatMap((r) => r.covers || []));
-        const g = el('div', 'group'); g.append(heading('What the Methods defer to', `(${refs.length})`));
-        g.append(table(['Supplement', 'Mentions', 'Status'], refs.map((r) => [r.label, r.mentions, covered.has(r.label) ? pill('ok', 'supplied and read') : pill('warn', 'not supplied — outside this audit')]))); panel.append(g);
+        const g = section('What the Methods defer to', `(${refs.length})`); g.open = true;
+        g.body.append(table(['Supplement', 'Mentions', 'Status'], refs.map((r) => [r.label, r.mentions, covered.has(r.label) ? pill('ok', 'supplied and read') : pill('warn', 'not supplied — outside this audit')]))); panel.append(g);
       }
       const declared = s.declared_files || [];
       if (declared.length) {
-        const g = el('div', 'group'); g.append(heading('Files the article declares', `(${declared.length})`));
-        g.append(table(['Label', 'Title', 'File', 'Kind', 'May carry method detail'], declared.map((d) => [d.label, d.title, code(d.filename), d.kind, d.may_carry_method_detail ? 'yes' : 'no']))); panel.append(g);
+        const g = section('Files the article declares', `(${declared.length})`); g.open = true;
+        g.body.append(table(['Label', 'Title', 'File', 'Kind', 'May carry method detail'], declared.map((d) => [d.label, d.title, code(d.filename), d.kind, d.may_carry_method_detail ? 'yes' : 'no']))); panel.append(g);
       }
       if (!received.length && !refs.length && !declared.length) panel.append(el('div', 'empty', 'The paper names no supplementary material and none was supplied.'));
     },
     renderReport(md, panel) {
       if (md) {
         const b = el('div', 'report-bar'); const btn = el('button', 'btn ghost small'); btn.type = 'button';
-        btn.append('Download report'); btn.addEventListener('click', () => $('download').click()); b.append(btn); panel.append(b);
+        btn.append('Download PDF'); btn.addEventListener('click', () => $('download').click()); b.append(btn); panel.append(b);
       }
       panel.append(el('pre', 'report', md || 'No report was written.'));
     },

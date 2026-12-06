@@ -33,11 +33,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 
 from reprolens.extraction import vlm
-from reprolens.reporting import view
+from reprolens.reporting import pdf, view
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
@@ -315,6 +321,22 @@ def figure(job_id: str, filename: str) -> FileResponse:
     if clean != filename or not path.is_file() or path.suffix.lower() != ".png":
         raise HTTPException(404, "no such figure")
     return FileResponse(path, media_type="image/png")
+
+
+@app.get("/api/audits/{job_id}/report.pdf")
+def report_pdf(job_id: str) -> Response:
+    """The audit's ``report.md``, typeset as a PDF to download."""
+    job = registry.get(job_id)
+    report = job.result_dir / "report.md" if job.result_dir is not None else None
+    if report is None or not report.is_file():
+        raise HTTPException(404, "no report yet")
+    stem = Path(job.name).stem or "paper"
+    body = pdf.render(report.read_text(), title=stem)
+    return Response(
+        body,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{stem}-reprolens.pdf"'},
+    )
 
 
 @app.delete("/api/audits/{job_id}")

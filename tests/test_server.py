@@ -48,6 +48,9 @@ class TestSafety:
         r = client.post("/api/audits", files={"paper": ("notes.txt", b"hello", "text/plain")})
         assert r.status_code == 400
 
+    def test_an_unknown_job_has_no_report(self, client):
+        assert client.get("/api/audits/nope/report.pdf").status_code == 404
+
     def test_an_unknown_job_is_404(self, client):
         assert client.get("/api/audits/nope").status_code == 404
 
@@ -118,6 +121,12 @@ class TestAnAuditEndToEnd:
             404,
             400,
         )
+
+        report = client.get(f"/api/audits/{job['id']}/report.pdf")
+        assert report.status_code == 200
+        assert report.headers["content-type"] == "application/pdf"
+        assert report.content.startswith(b"%PDF")
+        assert 'filename="aspen-reprolens.pdf"' in report.headers["content-disposition"]
 
         assert client.delete(f"/api/audits/{job['id']}").json() == {"deleted": job["id"]}
         assert client.get(f"/api/audits/{job['id']}").status_code == 404
