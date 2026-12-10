@@ -142,7 +142,10 @@
 
   /* ---------- landing ---------- */
   main.landing { max-width: 680px; margin: 0 auto; text-align: center; padding-top: 0; }
-  .center { min-height: calc(100vh - 61px); display: flex; flex-direction: column; justify-content: center; padding-block: 40px 56px; }
+  /* The landing is one screen: the question, the drop zone, the button. */
+  main.wrap.landing { padding-block: 0; }
+  .center { min-height: calc(100vh - 57px); min-height: calc(100dvh - 57px); display: flex; flex-direction: column; justify-content: center; padding-block: 24px 32px; }
+  body:has(main.landing:not([hidden])) footer.foot { display: none; }
   .landing h1 {
     font-family: var(--display); font-size: clamp(36px, 5.2vw, 54px); line-height: 1.08; letter-spacing: -0.01em;
     margin-bottom: 16px;
@@ -182,19 +185,7 @@
   }
   .notice.bad { background: var(--bad-soft); }
   .notice code { font-size: 0.9em; }
-  .reads {
-    display: grid; grid-template-columns: 170px 1fr; gap: 0; margin: 0; text-align: left;
-    border-top: 1px solid var(--line); font-size: 14px;
-  }
-  .reads dt, .reads dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line-2); }
-  .reads dt { font-weight: 500; padding-right: 16px; }
-  .reads dd { color: var(--ink-2); line-height: 1.55; }
-  @media (max-width: 560px) {
-    .reads { grid-template-columns: 1fr; }
-    .reads dt { border-bottom: 0; padding-bottom: 2px; }
-    .reads dd { padding-top: 0; }
-  }
-  .privacy { color: var(--ink-3); font-size: 12.5px; line-height: 1.6; margin-top: 28px; }
+  .privacy { color: var(--ink-3); font-size: 12.5px; line-height: 1.6; margin: 4px 0 0; }
   footer.foot { border-top: 1px solid var(--line); margin-top: 56px; }
   footer.foot .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 18px 28px; color: var(--ink-3); font-size: 13px; }
 
@@ -424,12 +415,17 @@
       radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.2px) 0 0 / 22px 22px,
       var(--bg);
   }
-  .landing h1 { font-size: clamp(40px, 6vw, 68px); letter-spacing: -0.045em; line-height: 1.02; font-weight: 600; }
+  .landing h1 { font-size: clamp(34px, min(6vw, 7.4vh), 68px); letter-spacing: -0.045em; line-height: 1.02; font-weight: 600; }
+  @media (max-height: 820px) {
+    .landing h1 { margin-bottom: 12px; }
+    .landing .lede { margin-bottom: 20px; }
+    .drop { padding: 26px 24px; }
+    .landing .actions { margin-top: 14px; }
+  }
   .landing .lede { font-size: 16px; color: var(--ink-2); }
   .drop { border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); box-shadow: 0 1px 0 var(--line), 0 20px 50px -30px rgba(0,0,0,.25); }
   .drop .big { font-size: 20px; letter-spacing: -0.02em; }
   .supp { border-radius: 10px; }
-  .reads { font-size: 13.5px; }
 
   /* result: weight and colour carry hierarchy, not size */
   .result-head h1 { font-size: 32px; letter-spacing: -0.035em; }
@@ -521,19 +517,9 @@
     <button class="btn" id="run" type="button" disabled>Audit this paper</button>
   </div>
   <p class="note">A new paper takes about three minutes, most of it reading the figures.</p>
+  <p class="privacy">Runs on your machine. Nothing is stored, and nothing the paper points at is ever executed.</p>
   <div id="landing-notice" hidden></div>
   </div>
-
-  <dl class="reads">
-    <dt>Text</dt><dd>The PDF text layer or JATS XML, section by section: accessions, DOIs, tools, versions, parameters.</dd>
-    <dt>Scanned pages</dt><dd>Pages with no text layer go through OCR instead of being skipped.</dd>
-    <dt>Figures</dt><dd>Read by a vision model. An identifier seen only in a figure counts once the text names it too.</dd>
-    <dt>Tables and supplements</dt><dd>Values and version lists that the paper moved out of the prose.</dd>
-    <dt>Repository</dt><dd>Cloned and parsed for dependencies and commands. Never run.</dd>
-    <dt>Archives</dt><dd>GEO, SRA and BioProject are asked whether each cited dataset exists.</dd>
-  </dl>
-
-  <p class="privacy">Nothing is stored. The paper and its audit are deleted when you leave or audit another.<br>Nothing in the paper, and nothing in any repository it points at, is ever executed.</p>
 </main>
 
 <!-- ============ running ============ -->
