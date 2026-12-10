@@ -633,7 +633,7 @@
       const chips = $('status-chips');
       chips.replaceChildren();
       const vision = el('span', 'chip ' + (s.vision.ready ? 'ok' : 'bad'),
-        s.vision.ready ? `Figures: ${s.vision.backend} ready` : `Figures: ${s.vision.backend} not available`);
+        s.vision.ready ? `Figures: ${s.vision.model || s.vision.backend}` : `Figures: ${s.vision.backend} not available`);
       if (!s.vision.ready) vision.title = s.vision.reason;
       chips.append(vision);
       chips.append(el('span', 'chip ' + (s.ocr ? 'ok' : 'warn'), s.ocr ? 'OCR ready' : 'OCR missing (tesseract)'));

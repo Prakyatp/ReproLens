@@ -63,7 +63,7 @@ class TestSafety:
 class TestTheStatusPage:
     def test_status_says_what_the_run_can_do(self, client):
         body = client.get("/api/status").json()
-        assert set(body["vision"]) == {"backend", "ready", "reason"}
+        assert set(body["vision"]) == {"backend", "model", "ready", "reason"}
         assert isinstance(body["ocr"], bool)
         assert "--no-vlm" in body["reduced"]
 

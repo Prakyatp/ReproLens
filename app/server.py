@@ -50,6 +50,23 @@ STATIC = Path(__file__).resolve().parent / "static"
 AUDIT = ROOT / "audit.py"
 
 VLM_BACKEND = os.environ.get("REPROLENS_VLM", "ollama")
+VLM_MODEL = os.environ.get("REPROLENS_VLM_MODEL") or None
+
+
+def data_home() -> Path:
+    """Where the audit keeps its caches and repository clones.
+
+    Run from a checkout, that is the checkout, as it always was. Installed as a
+    tool, the package directory is no place for a cache, so it is
+    ``~/.reprolens`` unless ``REPROLENS_HOME`` says otherwise.
+    """
+    if home := os.environ.get("REPROLENS_HOME"):
+        return Path(home).expanduser()
+    if (ROOT / "pyproject.toml").is_file():
+        return ROOT
+    return Path.home() / ".reprolens"
+
+
 # Extra audit flags, for running the server against a reduced pipeline (tests
 # pass --no-repo --no-resolve --no-vlm here so a request finishes in seconds).
 EXTRA_ARGS = os.environ.get("REPROLENS_AUDIT_ARGS", "").split()
@@ -161,6 +178,7 @@ def run(job: Job, paper: Path, supplements: list[Path]) -> None:
         str(out),
         "--progress",
         f"--vlm={VLM_BACKEND}",
+        *([f"--vlm-model={VLM_MODEL}"] if VLM_MODEL else []),
         *EXTRA_ARGS,
     ]
     for path in supplements:
@@ -169,7 +187,7 @@ def run(job: Job, paper: Path, supplements: list[Path]) -> None:
     try:
         job.process = subprocess.Popen(  # noqa: S603 -- fixed argv, paths written by us
             argv,
-            cwd=ROOT,
+            cwd=data_home(),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -212,9 +230,18 @@ def run(job: Job, paper: Path, supplements: list[Path]) -> None:
 @app.get("/api/status")
 def status() -> dict:
     """What the audit will be able to do right now, asked before anything runs."""
-    reason = vlm.blocked(VLM_BACKEND)
+    reason = vlm.blocked(VLM_BACKEND, VLM_MODEL)
+    try:
+        model = vlm.get_backend(VLM_BACKEND, VLM_MODEL).model
+    except ValueError:
+        model = ""
     return {
-        "vision": {"backend": VLM_BACKEND, "ready": reason is None, "reason": reason or ""},
+        "vision": {
+            "backend": VLM_BACKEND,
+            "model": model,
+            "ready": reason is None,
+            "reason": reason or "",
+        },
         "ocr": shutil.which("tesseract") is not None,
         "reduced": EXTRA_ARGS,
     }
@@ -353,12 +380,68 @@ def index() -> HTMLResponse:
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    """``reprolens``: serve the page on this machine and open it in a browser.
+
+    Everything runs here. The only things that leave the machine are the
+    requests the audit itself makes (cloning a repository, asking an archive
+    whether a dataset exists) and, if you choose a hosted model, the figures.
+    """
+    import argparse
+    import webbrowser
+
     import uvicorn
 
-    host = os.environ.get("REPROLENS_HOST", "127.0.0.1")
-    port = int(os.environ.get("REPROLENS_PORT", "8765"))
-    uvicorn.run("app.server:app", host=host, port=port, log_level="info")
+    global VLM_BACKEND, VLM_MODEL
+
+    parser = argparse.ArgumentParser(
+        prog="reprolens",
+        description="Audit scientific papers for reproducibility, on this machine.",
+        epilog="examples:\n"
+        "  reprolens                                   figures read by a local Ollama\n"
+        "  reprolens --vlm-model llava:13b             a different Ollama model\n"
+        "  reprolens --vlm anthropic                   Claude (ANTHROPIC_API_KEY)\n"
+        "  reprolens --vlm openai --vlm-model gpt-4o   OpenAI (OPENAI_API_KEY)\n"
+        "  OPENAI_BASE_URL=http://localhost:1234/v1 reprolens --vlm openai "
+        "--vlm-model qwen2.5-vl-7b\n"
+        "                                              any OpenAI-compatible server\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--vlm",
+        default=VLM_BACKEND,
+        choices=sorted(vlm.BACKENDS),
+        help="who reads the figures (default: %(default)s)",
+    )
+    parser.add_argument("--vlm-model", default=VLM_MODEL, help="the model to ask")
+    parser.add_argument("--host", default=os.environ.get("REPROLENS_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("REPROLENS_PORT", "8765")))
+    parser.add_argument("--no-browser", action="store_true", help="do not open a browser")
+    args = parser.parse_args(argv)
+
+    VLM_BACKEND, VLM_MODEL = args.vlm, args.vlm_model
+    home = data_home()
+    home.mkdir(parents=True, exist_ok=True)
+
+    url = (
+        f"http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{args.port}"
+    )
+    model = vlm.get_backend(VLM_BACKEND, VLM_MODEL).model or "(no model named)"
+    reason = vlm.blocked(VLM_BACKEND, VLM_MODEL)
+    print(f"\n  ReproLens  {url}\n")
+    print(
+        f"  figures   {VLM_BACKEND} · {model}" + (f"  -- not available: {reason}" if reason else "")
+    )
+    ocr = (
+        "tesseract"
+        if shutil.which("tesseract")
+        else "not installed: scanned pages are reported unread"
+    )
+    print(f"  OCR       {ocr}")
+    print(f"  caches    {home}\n")
+    if not args.no_browser and sys.stdout.isatty():
+        threading.Timer(1.0, webbrowser.open, [url]).start()
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

@@ -569,7 +569,10 @@ def main() -> int:
         "--repo-cache", type=Path, default=Path("data/repos"), help="where clones are kept"
     )
     parser.add_argument(
-        "--vlm", default="ollama", choices=["ollama", "anthropic"], help="vision backend"
+        "--vlm",
+        default="ollama",
+        choices=["ollama", "anthropic", "openai"],
+        help="vision backend: a local Ollama, Claude, or any OpenAI-compatible server",
     )
     parser.add_argument("--vlm-model", help="override the backend's default model")
     parser.add_argument(

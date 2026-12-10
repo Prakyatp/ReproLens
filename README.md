@@ -41,34 +41,55 @@ or in any repository it points at, is ever executed.
 
 ## Quickstart
 
+ReproLens runs on your own machine. The paper never leaves it, and you choose
+which model reads the figures.
+
+```bash
+uv tool install git+https://github.com/Prakyatp/ReproLens
+reprolens                       # opens http://localhost:8765
+```
+
+No [uv](https://docs.astral.sh/uv/) yet? `curl -LsSf https://astral.sh/uv/install.sh | sh`.
+For scanned pages, install Tesseract too (`brew install tesseract`, or
+`apt install tesseract-ocr`); without it those pages are reported as unread.
+
+**Choose who reads the figures**
+
+| | command |
+|---|---|
+| A local model through [Ollama](https://ollama.com) (the default) | `ollama pull qwen2.5vl:7b`, then `reprolens` |
+| Another Ollama model | `reprolens --vlm-model llava:13b` |
+| Claude | `ANTHROPIC_API_KEY=… reprolens --vlm anthropic` |
+| OpenAI | `OPENAI_API_KEY=… reprolens --vlm openai --vlm-model gpt-4o` |
+| Any OpenAI-compatible server (LM Studio, vLLM, llama.cpp, OpenRouter, Groq) | `OPENAI_BASE_URL=http://localhost:1234/v1 reprolens --vlm openai --vlm-model <model>` |
+
+The page shows which model is reading the figures. If none can, it says so,
+and the rest of the audit still runs. For Ollama, keep the default backend
+rather than Ollama's OpenAI endpoint: only the native one lets ReproLens raise
+the context window, and a large figure needs it. Caches and repository clones
+live in `~/.reprolens`.
+
+**Command line**
+
+```bash
+reprolens-audit paper.pdf --supplement S1_Table.xlsx --out output/
+# output/<paper>/report.md        the report
+# output/<paper>/links.json       every finding, with provenance
+# output/<paper>/assessment.json  score, coverage, issues
+```
+
 **Docker**
 
 ```bash
 docker build -t reprolens .
 docker run --rm -p 8765:8765 -e OLLAMA_HOST=http://host.docker.internal:11434 reprolens
-# open http://localhost:8765
 ```
 
-Figures are read by a vision model that is not in the image: either an
-[Ollama](https://ollama.com) on the host (`ollama pull qwen2.5vl:7b`), or Claude
-with `-e REPROLENS_VLM=anthropic -e ANTHROPIC_API_KEY=…`. With neither, the
-page says figures were not read and the rest of the audit runs.
-
-**Locally** (Python 3.11, [uv](https://docs.astral.sh/uv/), `brew install tesseract`)
+**From a checkout**
 
 ```bash
 uv sync
-ollama pull qwen2.5vl:7b && ollama serve &
-uv run python -m app.server                     # http://localhost:8765
-```
-
-**Command line**
-
-```bash
-uv run python audit.py paper.pdf --supplement S1_Table.xlsx --out output/
-# output/<paper>/report.md        the report
-# output/<paper>/links.json       every finding, with provenance
-# output/<paper>/assessment.json  score, coverage, issues
+uv run reprolens
 ```
 
 ## What it reads
@@ -77,7 +98,7 @@ uv run python audit.py paper.pdf --supplement S1_Table.xlsx --out output/
 |---|---|---|
 | Text | PyMuPDF text layer, or JATS XML | accessions, repositories, DOIs, tools, versions, parameters, section by section |
 | Scanned pages | Tesseract OCR, run for pages with no text layer | the same, from page images |
-| Figures | cropped from the page, read by a vision model (Qwen2.5-VL via Ollama, or Claude) | tools and identifiers visible only in a figure; each one checked against the text |
+| Figures | cropped from the page, read by a vision model of your choice (Qwen2.5-VL via Ollama by default) | tools and identifiers visible only in a figure; each one checked against the text |
 | Tables | row and cell extraction | values that appear only in tables |
 | Supplements | PDF, XLSX, CSV/TSV, DOCX, TXT dropped beside the paper | version tables and Methods detail moved to the supplement |
 | Repository | cloned, then parsed with `ast` and manifest readers, never run | declared dependencies, commands, which script makes which figure |
@@ -99,6 +120,8 @@ flowchart LR
 - **`audit.py`** runs the pipeline. **`app/server.py`** (FastAPI) runs it as a
   subprocess per upload, streams its progress to the browser over server-sent
   events, and deletes every upload when the job ends.
+- **`reprolens/reporting/pdf.py`** typesets `report.md` as the PDF the page
+  downloads, from that file and nothing else.
 - **`reprolens/reporting/view.py`** is the one place presentation rules live,
   so the web page and the Markdown report cannot disagree about an audit.
 
@@ -117,7 +140,7 @@ flowchart LR
   section and quote.
 - **Nothing is executed and nothing is kept.** Repositories are parsed, not
   run. Uploads live in a temporary directory. Figures are read locally by
-  default. No user identity is sent to NCBI. Archive bot gates are respected,
+  default, by a model you choose. No user identity is sent to NCBI. Archive bot gates are respected,
   not evaded.
 
 ## Results
@@ -166,7 +189,8 @@ check.py                 the grader -- the only code that reads benchmark/
 app/                     FastAPI server and the web page
 reprolens/documents/     PDF, JATS, OCR, figures, tables, supplements, sections
 reprolens/discovery/     identifier patterns, roles, archive resolution
-reprolens/extraction/    tool/version checklist, vision models
+reprolens/extraction/    tool/version checklist, vision models (Ollama, Claude, OpenAI-compatible)
+reprolens/prompts/       the figure prompt
 reprolens/repository/    fetch, inventory, manifests, static analysis
 reprolens/graph/         script -> data -> figure dependency graph
 reprolens/scoring/       the rubric
