@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReproLens · example: mates</title>
+<meta name="description" content="Drop in a scientific paper. ReproLens reports what a reproduction needs, what the paper never says, and where it said each thing.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='9' fill='none' stroke='%23136f63' stroke-width='3.5'/%3E%3Cpath d='M20 20l8 8' stroke='%23136f63' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: a register. One column, the verdict on top, the evidence beneath
+     it in tabs, every identifier set in monospace because an accession is a
+     code and should look like one. */
+  :root {
+    --bg: #fafafa;
+    --bg-2: #f4f4f5;
+    --panel: #ffffff;
+    --ink: #09090b;
+    --ink-2: #52525b;
+    --ink-3: #8a8a93;
+    --line: #e4e4e7;
+    --line-2: #efeff1;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --accent-soft: #ecf7f5;
+    --ok: #15803d;
+    --ok-soft: #ecfdf3;
+    --warn: #b45309;
+    --warn-soft: #fff7ed;
+    --bad: #b91c1c;
+    --bad-soft: #fef2f2;
+    --hatch: repeating-linear-gradient(135deg, #d4d4d8 0 4px, transparent 4px 8px);
+    --shadow-sm: 0 1px 2px rgba(26, 34, 45, 0.05);
+    --shadow: 0 1px 2px rgba(26, 34, 45, 0.05), 0 10px 30px -8px rgba(26, 34, 45, 0.10);
+    --display: "Geist", "Helvetica Neue", Arial, sans-serif;
+    --sans: "Geist", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Geist Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --radius: 10px;
+    --cta: #09090b;
+    --cta-ink: #fafafa;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #09090b; --bg-2: #111113; --panel: #0f0f12; --ink: #fafafa; --ink-2: #a1a1aa; --ink-3: #71717a;
+      --line: #26262b; --line-2: #1c1c20; --accent: #2dd4bf; --accent-ink: #042f2e;
+      --accent-soft: #0b2523; --ok: #4ade80; --ok-soft: #0f2418; --warn: #fbbf24;
+      --warn-soft: #2a1f08; --bad: #f87171; --bad-soft: #2a1111; --cta: #fafafa; --cta-ink: #09090b;
+      --hatch: repeating-linear-gradient(135deg, #3f3f46 0 4px, transparent 4px 8px);
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 30px -8px rgba(0,0,0,0.45);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #09090b; --bg-2: #111113; --panel: #0f0f12; --ink: #fafafa; --ink-2: #a1a1aa; --ink-3: #71717a;
+    --line: #26262b; --line-2: #1c1c20; --accent: #2dd4bf; --accent-ink: #042f2e;
+    --accent-soft: #0b2523; --ok: #4ade80; --ok-soft: #0f2418; --warn: #fbbf24;
+    --warn-soft: #2a1f08; --bad: #f87171; --bad-soft: #2a1111; --cta: #fafafa; --cta-ink: #09090b;
+    --hatch: repeating-linear-gradient(135deg, #3f3f46 0 4px, transparent 4px 8px);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 30px -8px rgba(0,0,0,0.45);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink); font-family: var(--sans);
+    font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+    min-height: 100vh; overflow-x: hidden;
+  }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono { font-family: var(--mono); font-size: 0.92em; }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3 { margin: 0; font-weight: 600; text-wrap: balance; letter-spacing: -0.02em; }
+  .wordmark, .drop .big, .sev .n, .kpi .n { font-weight: 600; letter-spacing: -0.02em; }
+  .score-num { font-weight: 600; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .wrap {
+    max-width: 1120px; margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main.wrap, section.wrap { padding-block: 8px 56px; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+  .wordmark {
+    font-family: var(--display); font-size: 23px; letter-spacing: 0.005em; color: var(--ink);
+    display: inline-flex; align-items: center; gap: 10px;
+  }
+  .wordmark:hover { text-decoration: none; }
+  .wordmark .lens {
+    width: 21px; height: 21px; border-radius: 50%; border: 2.5px solid var(--accent);
+    position: relative; display: inline-block;
+  }
+  .wordmark .lens::after {
+    content: ""; position: absolute; width: 8px; height: 2.5px; background: var(--accent);
+    right: -7px; bottom: -3px; transform: rotate(45deg); border-radius: 2px;
+  }
+  .wordmark .ver { font-family: var(--mono); font-size: 11px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; margin-left: 2px; }
+  .bar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px;
+    border-radius: 999px; font-size: 12.5px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink-2); white-space: nowrap;
+  }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+  .chip.ok::before { background: var(--ok); }
+  .chip.warn::before { background: var(--warn); }
+  .chip.bad::before { background: var(--bad); }
+  .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2); flex: none; }
+  .icon-btn:hover { color: var(--ink); border-color: var(--ink-3); text-decoration: none; }
+  @media (max-width: 640px) { .chips .chip:not(:first-child) { display: none; } .wordmark .ver { display: none; } }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 22px; border-radius: 999px; border: 1px solid transparent;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 500; font-size: 15px;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.08); text-decoration: none; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--ink-2); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--ink-3); color: var(--ink); filter: none; }
+  .btn.small { padding: 7px 14px; font-size: 13.5px; }
+
+  /* ---------- landing ---------- */
+  main.landing { max-width: 680px; margin: 0 auto; text-align: center; padding-top: 0; }
+  /* The landing is one screen: the question, the drop zone, the button. */
+  main.wrap.landing { padding-block: 0; }
+  .center { min-height: calc(100vh - 57px); min-height: calc(100dvh - 57px); display: flex; flex-direction: column; justify-content: center; padding-block: 24px 32px; }
+  body:has(main.landing:not([hidden])) footer.foot { display: none; }
+  .landing h1 {
+    font-family: var(--display); font-size: clamp(36px, 5.2vw, 54px); line-height: 1.08; letter-spacing: -0.01em;
+    margin-bottom: 16px;
+  }
+  .landing .lede { color: var(--ink-2); font-size: 17px; line-height: 1.6; max-width: 54ch; margin: 0 auto 32px; }
+  .drop {
+    border: 1.5px dashed var(--line); border-radius: 12px; background: var(--panel);
+    padding: 40px 24px; cursor: pointer; transition: border-color .15s, background .15s;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop .big { font-family: var(--display); font-size: 24px; }
+  .drop .small { color: var(--ink-3); font-size: 13.5px; }
+  .drop .file { display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; font-family: var(--mono); color: var(--ink); font-size: 13.5px; max-width: 100%; }
+  .drop .file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop .file .size { color: var(--ink-3); flex: none; }
+  .drop.has-file { border-style: solid; border-color: var(--accent); }
+  .supp {
+    margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); padding: 12px 14px; text-align: left;
+  }
+  .supp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .supp-head .t { display: flex; flex-direction: column; min-width: 0; }
+  .supp-head strong { font-weight: 500; font-size: 14px; }
+  .supp-head .hint { color: var(--ink-3); font-size: 12.5px; }
+  .supp ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; }
+  .supp ul:empty { display: none; }
+  .supp li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .supp li code { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .supp li button { background: none; border: 0; color: var(--ink-3); padding: 0 4px; font-size: 15px; line-height: 1; }
+  .supp li button:hover { color: var(--bad); }
+  .landing .actions { margin-top: 20px; display: flex; justify-content: center; }
+  .landing .note { color: var(--ink-3); font-size: 13px; margin: 10px 0 0; }
+  .notice {
+    border-radius: var(--radius); padding: 10px 14px; font-size: 13.5px; text-align: left;
+    background: var(--warn-soft); color: var(--ink); border: 1px solid transparent; margin-top: 14px;
+  }
+  .notice.bad { background: var(--bad-soft); }
+  .example-note { background: var(--accent-soft); margin: 20px 0 0; }
+  .notice code { font-size: 0.9em; }
+  .privacy { color: var(--ink-3); font-size: 12.5px; line-height: 1.6; margin: 4px 0 0; }
+  footer.foot { border-top: 1px solid var(--line); margin-top: 56px; }
+  footer.foot .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 18px 28px; color: var(--ink-3); font-size: 13px; }
+
+  /* ---------- running ---------- */
+  .running { max-width: 680px; margin: 0 auto; padding-top: clamp(24px, 6vh, 56px); }
+  .run-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .run-top { padding: 22px 24px 18px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+  .running h2 { font-family: var(--display); font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+  .running .sub { color: var(--ink-3); font-size: 14px; margin-top: 4px; }
+  .running .sub:empty { display: none; }
+  .clock { font-family: var(--mono); font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+  .clock small { display: block; font-family: var(--sans); font-size: 11.5px; color: var(--ink-3); }
+  .overall { height: 3px; background: var(--line-2); }
+  .overall > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s ease; }
+  .stages { list-style: none; margin: 0; padding: 10px 0; }
+  .stage { position: relative; display: grid; grid-template-columns: 28px 1fr auto; align-items: center; column-gap: 14px; row-gap: 2px; padding: 11px 24px; transition: background .2s; }
+  .stage::after { content: ""; position: absolute; left: 37px; top: 34px; bottom: -11px; width: 2px; background: var(--line-2); }
+  .stage:last-child::after { display: none; }
+  .stage.done::after { background: color-mix(in srgb, var(--ok) 45%, var(--line-2)); }
+  .stage.active { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+  .stage .dot { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); justify-self: center; }
+  .stage.active .dot { border-color: var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .stage.done .dot {
+    background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+    border-color: var(--ok);
+  }
+  .stage .name { font-weight: 500; }
+  .stage:not(.active):not(.done) .name { color: var(--ink-2); }
+  .stage .detail { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+  .stage.done .detail { color: var(--ok); }
+  .stage .sub { grid-column: 2 / -1; color: var(--ink-3); font-size: 13px; margin: 0; }
+  .progress { height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; grid-column: 2 / -1; margin-top: 6px; }
+  .progress > span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .stage.active .dot { animation: none; border-top-color: var(--accent); }
+    .progress > span, .overall > span { transition: none; }
+  }
+  .run-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--line-2); background: var(--bg-2); flex-wrap: wrap; }
+  .run-foot .hint { color: var(--ink-3); font-size: 12.5px; }
+  details.log { margin-top: 14px; font-size: 13px; color: var(--ink-3); }
+  details.log summary { cursor: pointer; }
+  details.log pre { white-space: pre-wrap; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 240px; overflow: auto; }
+
+  /* ---------- result ---------- */
+  .result-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-top: 28px; margin-bottom: 20px; }
+  .result-head h1 { font-family: var(--display); font-size: clamp(30px, 4vw, 40px); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .result-head .sub { color: var(--ink-3); font-size: 13.5px; margin-top: 4px; }
+  .result-head .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; min-width: 0; }
+  .card-k { font-size: 13px; font-weight: 500; color: var(--ink-3); margin-bottom: 12px; }
+  .score-row { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .score-num { font-family: var(--display); font-size: 88px; line-height: .95; letter-spacing: -0.04em; color: var(--ok); font-variant-numeric: tabular-nums; }
+  .score-num.warn { color: var(--warn); } .score-num.bad { color: var(--bad); }
+  .score-num.withheld { font-size: 38px; color: var(--ink-2); letter-spacing: 0; }
+  .score-text { flex: 1 1 220px; max-width: 34ch; }
+  .score-text .what { font-family: var(--display); font-size: 20px; line-height: 1.3; }
+  .score-text .how { color: var(--ink-3); font-size: 13px; line-height: 1.55; margin-top: 6px; }
+  .ring { width: 92px; height: 92px; flex: none; }
+  .ring text { font-family: var(--sans); font-size: 15px; font-weight: 600; fill: var(--ink); }
+  .ring .lbl { font-size: 8px; fill: var(--ink-3); font-weight: 500; letter-spacing: .08em; }
+  .band { position: relative; height: 28px; border-radius: 8px; background: var(--line-2); overflow: hidden; margin-top: 20px; }
+  .band .floor { position: absolute; inset: 0 auto 0 0; background: var(--ok); }
+  .band .gap { position: absolute; inset: 0 auto 0 0; background: var(--hatch); }
+  .band .lbl { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px rgba(0,0,0,.35); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .legend i.f { background: var(--ok); } .legend i.g { background: var(--hatch), var(--panel); border: 1px solid var(--line); } .legend i.e { background: var(--line-2); }
+  .band-note { color: var(--ink-3); font-size: 12.5px; margin-top: 8px; line-height: 1.55; }
+  .nothing-run { display: flex; gap: 8px; align-items: center; color: var(--ink-2); font-size: 12.5px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+  .sev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sev > div { padding: 12px; border-radius: 8px; background: var(--bg); }
+  .sev .n { font-family: var(--display); font-size: 38px; line-height: 1; }
+  .sev .l { color: var(--ink-2); font-size: 12.5px; margin-top: 6px; line-height: 1.3; }
+  .sev .items-n { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
+  .sev .hard .n { color: var(--bad); } .sev .major .n { color: var(--warn); } .sev .minor .n { color: var(--ink-2); }
+  .sev .zero .n { color: var(--ink-3); }
+  .read-list { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .read-list li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 7px 2px; border-top: 1px dashed var(--line-2); font-size: 13.5px; color: var(--ink-2); }
+  .read-list li:first-child { border-top: 0; }
+  .read-list .ic { color: var(--ink-3); display: grid; place-items: center; }
+  .read-list .st { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; }
+  .read-list .st svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .read-list .ok .st { background: var(--ok-soft); color: var(--ok); }
+  .read-list .no .st { background: var(--warn-soft); color: var(--warn); }
+  .read-list .no { color: var(--ink); }
+  .warn-box { margin-top: 14px; border-radius: 10px; background: var(--warn-soft); padding: 10px 14px; }
+  .warn-box summary { cursor: pointer; font-weight: 500; font-size: 13.5px; color: var(--ink); }
+  .warn-box ul { margin: 8px 0 2px; padding-left: 18px; color: var(--ink-2); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+
+  .tabs-wrap { position: sticky; top: 60px; z-index: 5; margin: 26px 0 18px; background: var(--bg); }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; color: var(--ink-2); font-weight: 500; white-space: nowrap; margin-bottom: -1px; }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .tab .n { color: var(--ink-3); font-weight: 400; margin-left: 5px; font-variant-numeric: tabular-nums; }
+  .panel-note { color: var(--ink-3); font-size: 13.5px; margin: 0 0 18px; max-width: 72ch; }
+  /* Every heading in a panel folds, closed by default: the panel reads as a
+     list of what is wrong, and one click opens the part you came for. */
+  .panel-tools { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .panel-tools .panel-note { margin: 0; }
+  .panel-tools .btn { white-space: nowrap; flex: none; }
+  .group { margin-bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: var(--radius); }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group > summary:hover { background: var(--bg-2); }
+  .group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .group h3 { flex: 1; font-family: var(--display); font-size: 17px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .group h3 .n { font-family: var(--sans); color: var(--ink-3); font-weight: 400; font-size: 13px; letter-spacing: 0; }
+  .group .sdot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); flex: none; }
+  .group .sdot.hard_blocker, .group .sdot.absent { background: var(--bad); } .group .sdot.major { background: var(--warn); } .group .sdot.ok { background: var(--ok); }
+  .group .chev, .kind .chev { width: 16px; height: 16px; flex: none; color: var(--ink-3); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+  .group[open] > summary .chev { transform: rotate(90deg); }
+  .group[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .group-body { padding: 0 18px 10px; }
+  .group-body .item, .group-body .scroll { background: var(--bg); }
+  .items { display: flex; flex-direction: column; gap: 8px; }
+  .item { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px 14px 20px;  }
+  .item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ink-3); }
+  .item.hard_blocker::before, .item.absent::before { background: var(--bad); } .item.major::before { background: var(--warn); } .item.ok::before { background: var(--ok); }
+  .item .t { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .item .t code { font-size: 15px; font-weight: 500; word-break: break-all; color: var(--ink); }
+  .item .t .k { color: var(--ink-3); font-size: 13px; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; letter-spacing: .02em; }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); } .pill.warn { background: var(--warn-soft); color: var(--warn); } .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.dim { background: var(--line-2); color: var(--ink-2); }
+  .item .note { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; }
+  .link-line { font-size: 13px; margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--ink-2); }
+  .link-line svg.i { width: 15px; height: 15px; color: var(--ink-3); }
+  .link-line .how { color: var(--ink-3); }
+  .link-line a { word-break: break-all; font-family: var(--mono); font-size: 12.5px; }
+  .link-line.lookup { color: var(--ink-3); }
+  .mentions { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .mention { font-size: 13px; color: var(--ink-2); padding: 7px 12px; border-radius: 8px; background: var(--bg); line-height: 1.55; }
+  .mention b { display: inline-block; color: var(--ink-3); font-weight: 500; font-size: 11.5px; letter-spacing: .02em; margin-right: 6px; }
+  .mention q { quotes: "“" "”"; }
+  .kind { border-top: 1px solid var(--line-2); }
+  .kind:last-child { padding-bottom: 0; }
+  .kind > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; padding: 11px 6px 11px 28px; position: relative; font-size: 14.5px; border-radius: 8px; }
+  .kind > summary::-webkit-details-marker { display: none; }
+  .kind > summary:hover { background: var(--bg-2); }
+  .kind > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .kind > summary .chev { position: absolute; left: 6px; top: 13px; width: 14px; height: 14px; }
+  .kind[open] > summary .chev { transform: rotate(90deg); }
+  .kind[open] > .items { padding: 2px 0 14px 28px; }
+  .kind-name { font-weight: 600; color: var(--ink); }
+  .kind .count { color: var(--ink-2); font-size: 13px; }
+  .kind .n { flex-basis: 100%; color: var(--ink-3); font-size: 12.5px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kind[open] .n { display: none; }
+  .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+  .table tr:last-child td { border-bottom: 0; }
+  .table th { color: var(--ink-3); font-weight: 500; font-size: 12.5px; }
+  .table td code { font-size: 13px; }
+  .scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .empty { color: var(--ink-3); font-size: 14px; padding: 18px; background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); }
+  .good { background: var(--ok-soft); color: var(--ink); border-radius: var(--radius); padding: 12px 14px; font-size: 14px; }
+
+  .crit-list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 22px; }
+  .crit { display: grid; grid-template-columns: 260px 1fr; gap: 14px 24px; align-items: start; padding: 18px 0; border-bottom: 1px solid var(--line-2); }
+  .crit:last-child { border-bottom: 0; }
+  @media (max-width: 680px) { .crit { grid-template-columns: 1fr; } }
+  .crit .name { font-weight: 600; }
+  .crit .pts { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .crit .band { margin-top: 8px; height: 12px; border-radius: 6px; }
+  .crit ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--ink-2); display: flex; flex-direction: column; gap: 3px; }
+  .crit ul + ul { margin-top: 6px; }
+  .crit .und { color: var(--ink-3); }
+  .crit .not { color: var(--ink-3); font-size: 13.5px; }
+
+  .figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+  .fig { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .fig > a { display: block; background: #fff; border-bottom: 1px solid var(--line-2); }
+  .fig img { display: block; width: 100%; height: 200px; object-fit: contain; padding: 8px; }
+  .fig .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .fig .lab { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .fig .lab b { font-weight: 600; font-size: 14px; }
+  .fig .cap { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .fig .steps { display: flex; flex-wrap: wrap; gap: 4px; }
+  .fig .steps span { background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 1px 7px; font-size: 12px; }
+  .fig .steps span.tool { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+  .fig .meta { color: var(--ink-3); font-size: 12px; }
+  .fig .verdict { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi .n { font-family: var(--display); font-size: 32px; line-height: 1; }
+  .kpi .l { color: var(--ink-3); font-size: 12px; margin-top: 6px; }
+  pre.report { white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; overflow-x: auto; }
+  .report-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+
+  @media (max-width: 640px) {
+    .score-num { font-size: 68px; }
+    .card { padding: 18px; }
+    .sev .n { font-size: 30px; }
+    .run-top { padding: 18px; } .stage { padding: 10px 18px; } .stage::after { left: 31px; } .run-foot { padding: 12px 18px; }
+  }
+
+  /* ---------- refinements ----------
+     Borders, not fills, separate surfaces; hierarchy comes from weight and
+     colour before size; one solid ink action per screen; spacing on a 4px grid. */
+  body { font-size: 14px; line-height: 1.55; font-feature-settings: "ss01", "cv11"; }
+  .mono, code, .clock, .stage .detail, .sev .n, .score-num, .kpi .n { font-variant-numeric: tabular-nums; }
+
+  /* top bar: translucent, hairline */
+  .topbar { background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: saturate(1.6) blur(12px); }
+  .bar { height: 56px; }
+  .wordmark { font-size: 18px; letter-spacing: -0.03em; }
+  .chip { font-size: 12px; padding: 3px 10px; background: transparent; }
+
+  /* buttons: solid ink primary, 8px radius instead of pills */
+  .btn { border-radius: 8px; padding: 9px 16px; font-size: 14px; background: var(--cta); color: var(--cta-ink); }
+  .btn.ghost { background: var(--panel); color: var(--ink); }
+  .btn.small { padding: 6px 12px; font-size: 13px; }
+
+  /* landing: bigger, tighter display type on a faint dot grid */
+  .landing .center { position: relative; }
+  body:has(main.landing:not([hidden])) {
+    background:
+      radial-gradient(60% 45% at 50% 30%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+      radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.2px) 0 0 / 22px 22px,
+      var(--bg);
+  }
+  .landing h1 { font-size: clamp(34px, min(6vw, 7.4vh), 68px); letter-spacing: -0.045em; line-height: 1.02; font-weight: 600; }
+  @media (max-height: 820px) {
+    .landing h1 { margin-bottom: 12px; }
+    .landing .lede { margin-bottom: 20px; }
+    .drop { padding: 26px 24px; }
+    .landing .actions { margin-top: 14px; }
+  }
+  .landing .lede { font-size: 16px; color: var(--ink-2); }
+  .drop { border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); box-shadow: 0 1px 0 var(--line), 0 20px 50px -30px rgba(0,0,0,.25); }
+  .drop .big { font-size: 20px; letter-spacing: -0.02em; }
+  .supp { border-radius: 10px; }
+
+  /* result: weight and colour carry hierarchy, not size */
+  .result-head h1 { font-size: 32px; letter-spacing: -0.035em; }
+  .card { border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+  .card-k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .score-num { font-size: 76px; letter-spacing: -0.055em; }
+  .score-text .what { font-size: 17px; letter-spacing: -0.01em; }
+  .band { height: 22px; border-radius: 6px; margin-top: 22px; }
+  .band .lbl { font-size: 11.5px; padding: 0 10px; }
+  .sev > div { background: transparent; border: 1px solid var(--line); border-radius: 10px; }
+  .sev .n { font-size: 32px; letter-spacing: -0.04em; }
+  .read-list li { border-top: 1px solid var(--line-2); font-size: 13px; }
+
+  /* tabs: segmented pill bar */
+  .tabs-wrap { background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); padding: 8px 0; }
+  .tabs { border: 1px solid var(--line); background: var(--bg-2); border-radius: 10px; padding: 3px; gap: 2px; width: max-content; max-width: 100%; }
+  .tab { border: 0; border-radius: 7px; padding: 6px 12px; font-size: 13px; margin: 0; }
+  .tab[aria-selected="true"] { background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+
+  /* folding sections */
+  .group { border-radius: 12px; }
+  .group h3 { font-size: 15px; letter-spacing: -0.01em; }
+  .group > summary { padding: 12px 16px; }
+  .kind > summary { font-size: 13.5px; padding: 9px 6px 9px 28px; }
+  .kind > summary .chev { top: 11px; }
+  .item { border-radius: 8px; padding: 12px 16px 12px 18px; }
+  .item::before { width: 3px; }
+  .item .t code { font-size: 14px; }
+  .panel-note { font-size: 13px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9h8M8 12h8M8 15h5"/></symbol>
+    <symbol id="i-figure" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16l3.5-4 3 3 2-2.5L19 16"/><circle cx="8.5" cy="8.5" r="1.3"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 15h18M9.5 4v16"/></symbol>
+    <symbol id="i-supp" viewBox="0 0 24 24"><path d="M8 7V5a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2h-2"/><path d="M14 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9z"/></symbol>
+    <symbol id="i-repo" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-10.4 6.4"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+    <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1M4 4l16 16"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="wordmark" href="/"><span class="lens" aria-hidden="true"></span>ReproLens</a>
+    <div class="bar-right">
+      <div class="chips" id="status-chips" aria-live="polite"></div>
+      <a class="icon-btn" href="https://github.com/Prakyatp/ReproLens" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub"><svg class="i"><use href="#i-gh"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<!-- ============ landing ============ -->
+<main id="landing" class="landing wrap">
+  <div class="center">
+  <h1>What would reproducing this paper take?</h1>
+  <p class="lede">Drop a paper in. ReproLens reads the text, the figures and the code it points at, and tells you what a reproduction needs, what the paper never says, and where it said each thing.</p>
+
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop a paper here, or click to choose one">
+    <span class="big">Drop a paper here</span>
+    <span class="small">PDF or JATS XML, or click to choose</span>
+    <span class="file" id="paper-name" hidden></span>
+    <input type="file" id="paper-input" accept=".pdf,.xml,.nxml" hidden>
+  </div>
+
+  <div class="supp">
+    <div class="supp-head">
+      <div class="t">
+        <strong>Supplementary files</strong>
+        <span class="hint">Optional. PDF, XLSX, CSV, TSV, DOCX or TXT, read alongside the paper.</span>
+      </div>
+      <button class="btn ghost small" id="supp-add" type="button">Add files</button>
+      <input type="file" id="supp-input" multiple hidden>
+    </div>
+    <ul id="supp-list"></ul>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="run" type="button" disabled>Audit this paper</button>
+  </div>
+  <p class="note">A new paper takes about three minutes, most of it reading the figures.</p>
+  <p class="privacy">Runs on your machine. Nothing is stored, and nothing the paper points at is ever executed.</p>
+  <div id="landing-notice" hidden></div>
+  </div>
+</main>
+
+<!-- ============ running ============ -->
+<section id="running" class="running wrap" hidden>
+  <div class="run-card">
+    <div class="run-top">
+      <div>
+        <h2 id="running-title">Reading the paper</h2>
+        <p class="sub" id="running-sub"></p>
+      </div>
+      <div class="clock"><span id="elapsed">0s</span><small>elapsed</small></div>
+    </div>
+    <div class="overall"><span id="overall"></span></div>
+    <ul class="stages" id="stages"></ul>
+    <div class="run-foot">
+      <span class="hint">Figures take most of the time on a paper this app has not read before.</span>
+      <button class="btn ghost small" id="cancel" type="button">Cancel</button>
+    </div>
+  </div>
+  <div id="running-notice" hidden></div>
+  <details class="log"><summary>Audit log</summary><pre id="log"></pre></details>
+</section>
+
+<!-- ============ result ============ -->
+<section id="result" class="wrap" hidden>
+  <div class="result-head">
+    <div>
+      <h1 id="r-name"></h1>
+      <div class="sub" id="r-sub"></div>
+    </div>
+    <div class="acts">
+      <button class="btn ghost" id="download" type="button">Download PDF</button>
+      <button class="btn ghost" id="another" type="button">Another paper</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="card score-card" id="score-card">
+      <div class="card-k">Documentation score</div>
+      <div class="score-row">
+        <div class="score-num" id="score"></div>
+        <svg class="ring" id="ring" viewBox="0 0 92 92" role="img" aria-label="Share of the rubric settled"></svg>
+        <div class="score-text">
+          <div class="what" id="score-what"></div>
+          <div class="how" id="score-how"></div>
+        </div>
+      </div>
+      <div class="band" id="band"></div>
+      <div class="legend"><span><i class="f"></i>documented</span><span><i class="g"></i>could not be settled</span><span><i class="e"></i>not documented</span></div>
+      <div class="band-note" id="band-note"></div>
+      <div class="nothing-run"><span>This measures what the paper <b>writes down</b>, not whether it runs. No code was executed.</span></div>
+    </div>
+    <div class="card">
+      <div class="card-k">Problems found</div>
+      <div class="sev" id="sev"></div>
+      <ul class="read-list" id="channels"></ul>
+      <details class="warn-box" id="warn-box"><summary></summary><ul id="warn-list"></ul></details>
+    </div>
+  </div>
+
+  <div class="tabs-wrap"><div class="tabs" role="tablist" id="tabs"></div></div>
+  <div id="panels"></div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>ReproLens scores what a paper documents, not whether its code runs.</span>
+    <a href="https://github.com/Prakyatp/ReproLens" target="_blank" rel="noopener">Source on GitHub</a>
+  </div>
+</footer>
+
+<script>window.REPROLENS_EXAMPLE = {"body": {"id": "example", "name": "mates.pdf", "supplements": [], "view": {"paper_id": "mates", "generated_at": "2026-11-23T22:03:49+00:00", "headline": {"score": 0.8714, "coverage": 0.7, "min_coverage": 0.5, "floor": 61, "ceiling": 91, "assessed_points": 100, "determined_points": 70, "severity": {"hard_blocker": 0, "major": 6, "minor": 3}, "severity_items": {"hard_blocker": 0, "major": 17, "minor": 7}, "rubric_version": "v0.1"}, "channels": [{"name": "text", "ran": true, "text": "Text read from the PDF text layer"}, {"name": "figures", "ran": true, "text": "7 of 7 figures read by qwen2.5vl:7b"}, {"name": "repository", "ran": true, "text": "1 repository read"}, {"name": "archives", "ran": true, "text": "8 of 8 datasets checked against an archive"}], "warnings": ["15 identifier(s) appear only in figures and are NOT confirmed by the document text: tools_named:Dot_plot, tools_named:Cluster_Assessment, accessions_visible:chr13|89384655|89385083, accessions_visible:chr2|164523433|164523819, accessions_visible:chr4|139943623|139943728|MamRep434, accessions_visible:chr2|138897257|138897398|MamRep434 ...", "10 value(s) reported as accessions are not accession-shaped and were not counted as datasets: accessions_visible:chr13|89384655|89385083, accessions_visible:chr2|164523433|164523819, accessions_visible:chr4|139943623|139943728|MamRep434, accessions_visible:chr2|138897257|138897398|MamRep434 ...", "10 tool name(s) read off a figure and confirmed in the text are absent from the software vocabulary, so the checklist cannot see them; rarest first, with text mentions: Dot Plot (6), Leiden (17), UMAP (21), NMI (23), Peak (25)", "1 repository(ies) were read from the local cache, at the commit recorded in repo.json rather than the current one. Delete the cache directory to refresh.", "a pdf input carries no supplement manifest, so which files the paper published could not be listed. This is a limit of the input, NOT a paper that published none.", "the Methods section defers to 4 supplementary item(s), 4 of which were not supplied (Supplementary Figure 19, Supplementary Figure 15, Supplementary Figure 20, Supplementary Note 1); the detail they carry was not assessed either way."], "missing": {"count": 24, "datasets_not_looked_up": false, "resolution_notes": [], "datasets": [], "issues": [{"severity": "major", "label": "major issue", "problems": 6, "items": [{"title": "GSE114952", "note": "a declared resource does not resolve", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [{"where": "page 20, Data availability", "quote": "\u2026and multi-omics datasets across various biological contexts. The scRNA-seq 10x mouse chemical reprogramming dataset (GSE114952, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE11495) is detailed in Zhao et al., and the Smart-Seq2 human\u2026", "document": ""}], "quote": "the link beside it resolves to GSE11495"}, {"title": "--outFilterMultimapNmax", "note": "critical hyperparameters absent", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026them using STARsolo with the \u2018--outFilterMultimapNmax\u2019 option (For details please refer to\u2026"}, {"title": "minimap2", "note": "preprocessing unclear", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "mcgilldinglab/MATES:tutorial/Tut_LongRead.md: The raw fastq files are aligned using minimap2 or pipeline of your choose."}, {"title": "RepeatMasker", "note": "reference genome or annotation unspecified", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026repetitive elements identified from RepeatMasker. This allows us to provide a comprehensive overview of genomic repeats in our study. When\u2026"}, {"title": "bedtools", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026step. This step, executed using the bedtools, involves trimming the TE reference against the gene reference alignment. Such trimming\u2026"}, {"title": "Cell Ranger", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026ATAC-seq read mapping tools such as CellRanger ATAC which discard these multi-mapping reads. We then applied MATES to the bam files\u2026"}, {"title": "IGV", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026files and Interactive Genomic Viewer (IGV) plots, enabling researchers to visually explore and interpret read assignments for TE\u2026"}, {"title": "Python", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026Code availability MATES, developed as a Python-based tool, is publicly accessible and comes with comprehensive documentation. It can be\u2026"}, {"title": "samtools", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026reads. Following alignment, samtools is used to separately extract unique mapping reads and multi-mapping reads from the\u2026"}, {"title": "scTE", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026emerging single-cell methods like scTE and SoloTE remain limited. SoloTE addresses the challenge of repetitive sequence\u2026"}, {"title": "SoloTE", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026single-cell methods like scTE and SoloTE remain limited. SoloTE addresses the challenge of repetitive sequence assignment by\u2026"}, {"title": "SQuIRE", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026at the bulk level, such as Squire, TEtranscripts, and Telescope, emerging single-cell methods like scTE and SoloTE remain\u2026"}, {"title": "STAR", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026files) are mapped to the genome using STAR for Smart-Seq2 scRNA-seq and STAR-solo for 10x scRNA-seq, and the mapped reads are\u2026"}, {"title": "STARsolo", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026FASTQ files and realigning them using STARsolo with the \u2018--outFilterMultimapNmax\u2019 option (For details please refer to \u2018realign_Unmapped.\u2026"}, {"title": "Telescope", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026such as Squire, TEtranscripts, and Telescope, emerging single-cell methods like scTE and SoloTE remain limited. SoloTE addresses the\u2026"}, {"title": "TEtranscripts", "note": "software version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026at the bulk level, such as Squire, TEtranscripts, and Telescope, emerging single-cell methods like scTE and SoloTE remain limited. SoloTE\u2026"}, {"title": "torch", "note": "version inconsistency between declarations", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "==2.0.1 in mcgilldinglab/MATES:requirements.txt, ==2.0.0 in mcgilldinglab/MATES:setup.py"}]}, {"severity": "minor", "label": "minor issue", "problems": 3, "items": [{"title": "Polyester", "note": "package version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026and 1000 base pairs downstream. Using Polyester, a tool that simulates reads directly from specified genomic regions and produces reads,\u2026"}, {"title": "pysam", "note": "package version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026This procedure is built based on pysam and pybedtools. In this context, \u201ccoverage\u201d refers to the count of sequencing reads\u2026"}, {"title": "Scanpy", "note": "package version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026the biomarker calling method from SCANPY, which systematically identifies signature genes and TEs that show higher expression in\u2026"}, {"title": "Seurat", "note": "package version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026data integration methods, like Seurat. The resulting integrated multi-omics TE matrices offered by MATES provide a\u2026"}, {"title": "Signac", "note": "package version missing", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "\u2026following the workflow provided in the Signac tutorial (https://stuartlab.org/signac/articles/pbmc_vignette). The 10x Multi-Omics 10k\u2026"}, {"title": "sample.bam", "note": "referenced file that does not exist", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "named by mcgilldinglab/MATES:example/realignUnmapped.sh and absent from every repository"}, {"title": "python 3.9", "note": "the pinned interpreter is out of support", "paper_link": null, "paper_link_how": "", "lookup": null, "mentions": [], "quote": "support ended 2025-10-31; pinned in mcgilldinglab/MATES:README.md"}]}]}, "present": {"count": 13, "datasets": [{"title": "GSM5145863", "note": "MNB_2", "paper_link": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5145863", "paper_link_how": "printed beside the identifier on page 20, Data availability", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5145863", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026melanogaster dataset is published by Zhu et al. (GSE168553, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5145863) The Arabidopsis thaliana dataset is published by Zhai et al.(GSE156991, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi\u2026", "document": ""}], "quote": ""}, {"title": "GSE11495", "note": "Regulation of granulosa and theca cell transcriptomes during ovarian antral follicle development.", "paper_link": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE11495", "paper_link_how": "printed beside the identifier on page 20, Data availability", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE11495", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026. The scRNA-seq 10x mouse chemical reprogramming dataset (GSE114952, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE11495) is detailed in Zhao et al., and the Smart-Seq2 human glioblastoma dataset (GSE84465, https://www. ncbi.nlm.nih.gov/geo\u2026", "document": ""}], "quote": ""}, {"title": "GSE114952", "note": "Single-Cell RNA-Seq Reveals Dynamic Early Embryonic-like Programs during Chemical Reprogramming", "paper_link": null, "paper_link_how": "", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE114952", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026and multi-omics datasets across various biological contexts. The scRNA-seq 10x mouse chemical reprogramming dataset (GSE114952, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE11495) is detailed in Zhao et al., and the Smart-Seq2 human\u2026", "document": ""}], "quote": ""}, {"title": "GSE156991", "note": "Single-cell RNA-seq analysis of Arabidopsis hypocotyl callus", "paper_link": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE156991", "paper_link_how": "printed beside the identifier on page 20, Data availability", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE156991", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026The Arabidopsis thaliana dataset is published by Zhai et al.(GSE156991, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE156991). Source data are provided with this paper. Code\u2026", "document": ""}, {"where": "page 20, Data availability", "quote": "\u2026Arabidopsis thaliana dataset is published by Zhai et al.(GSE156991, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE156991). Source data are provided with this paper. Code availability MATES, developed as a Python-based tool, is publicly\u2026", "document": ""}], "quote": ""}, {"title": "GSE158450", "note": "Cell-type, single-cell, and spatial signatures of brain-region specific splicing in postnatal development", "paper_link": null, "paper_link_how": "", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE158450", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026as detailed in Shiau et al. and postnatal mouse brain Pacbio long read data (GSE158450, https://www.ncbi. nlm.nih.gov/geo/query/acc.cgi?acc=GSM4800803 for 10x and https://www.ncbi.nlm.nih.gov/geo/query/acc.\u2026", "document": ""}], "quote": ""}, {"title": "GSE168553", "note": "A comprehensive temporal patterning gene network in Drosophila medulla neuroblasts revealed by single-cell RNA sequencing", "paper_link": null, "paper_link_how": "", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE168553", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026for Pacbio). The Drosophila melanogaster dataset is published by Zhu et al. (GSE168553, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5145863) The Arabidopsis thaliana dataset is published by Zhai\u2026", "document": ""}], "quote": ""}, {"title": "GSE212945", "note": "High throughput single cell long-read sequencing analyses of same-cell genotypes and phenotypes in human tumors.", "paper_link": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE212945", "paper_link_how": "printed beside the identifier on page 20, Data availability", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE212945", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026the workflow described by Hao et al.). Additionally, the study utilized mRNAs sequenced by singlecell nanopore (GSE212945, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE212945) as detailed in Shiau et al. and postnatal mouse brain\u2026", "document": ""}, {"where": "page 20, Data availability", "quote": "\u2026study utilized mRNAs sequenced by singlecell nanopore (GSE212945, https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE212945) as detailed in Shiau et al. and postnatal mouse brain Pacbio long read data (GSE158450, https://www.ncbi. nlm.nih.gov/\u2026", "document": ""}], "quote": ""}, {"title": "GSE84465", "note": "Single-Cell RNAseq analysis of diffuse neoplastic infiltrating cells at the migrating front of human glioblastoma", "paper_link": null, "paper_link_how": "", "lookup": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE84465", "mentions": [{"where": "page 20, Data availability", "quote": "\u2026.nlm.nih.gov/geo/query/acc.cgi?acc=GSE11495) is detailed in Zhao et al., and the Smart-Seq2 human glioblastoma dataset (GSE84465, https://www. ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE84465) is described in Darmanis et al.. Both datasets provided\u2026", "document": ""}, {"where": "page 20, Data availability", "quote": "\u2026et al., and the Smart-Seq2 human glioblastoma dataset (GSE84465, https://www. ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE84465) is described in Darmanis et al.. Both datasets provided cell type annotations. The scATAC-seq 10x 5k adult mouse brain\u2026", "document": ""}], "quote": ""}], "repositories": [{"title": "github.com/mcgilldinglab/MATES", "note": "", "paper_link": "https://github.com/mcgilldinglab/MATES", "paper_link_how": "printed in the text", "lookup": null, "mentions": [{"where": "page 17, Different modes for TE quanti\ufb01cation", "quote": "\u2026adjustment of the final quantification accordingly. Detailed implementation can be found on our GitHub page (https://github.com/mcgilldinglab/MATES). The model with intronic TE correction was applied to the 2CLC single-cell RNA-seq dataset. Supplementary Fig. S20a\u2026", "document": ""}, {"where": "page 20, Code availability", "quote": "\u2026as a Python-based tool, is publicly accessible and comes with comprehensive documentation. It can be found at https://github.com/mcgilldinglab/MATES. Additionally, for enhanced user interaction, especially in visualizing TE quantifications and cell clustering, a\u2026", "document": ""}], "quote": ""}, {"title": "github.com/pysam-developers/pysam", "note": "", "paper_link": "https://github.com/pysam-developers/pysam", "paper_link_how": "printed in the text", "lookup": null, "mentions": [{"where": "page 22, References", "quote": "\u2026T., Goodson, M., Jacobs, K.: pysam: Python interface for the SAM/BAM sequence alignment and mapping format. https://github.com/pysam-developers/pysam (2023). 77. Quinlan, A. R. & Hall, I. M. Bedtools: a flexible suite of utilities for comparing genomic features.\u2026", "document": ""}], "quote": ""}], "archives": [{"title": "10.5281/zenodo.13738122", "note": "", "paper_link": "https://doi.org/10.5281/zenodo.13738122", "paper_link_how": "printed in the text", "lookup": null, "mentions": [{"where": "page 22, References", "quote": "\u2026deep learning-based model for quantifying transposable elements in single-cell sequencing data. Zenodo https://doi.org/10.5281/zenodo.13738122 (2024). Acknowledgements This work is supported by grants from the Canadian Institutes of Health Research (CIHR)\u2026", "document": ""}], "quote": ""}], "pinned_software": [{"name": "SeqKit", "version": "2.8.2", "kind": "tool", "where": "methods, references", "evidence": "\u2026the scNanoRNA-seq long-read data using SeqKit (v2.8.2) with a step size of 100 bp. This approach aimed to\u2026"}, {"name": "Velocyto", "version": "0.17", "kind": "tool", "where": "methods", "evidence": "\u2026unspliced, custom code adapted from the Velocyto (version 0.17) source was added to parse the results and\u2026"}], "settings": []}, "criteria": [{"name": "data_availability", "label": "Data availability", "weight": 20, "floor": 14, "ceiling": 18, "assessed": true, "reason": "", "settled": 16, "basis": ["a data availability statement is present", "10 dataset(s) named by a recognized accession or archive", "a link in the statement resolves to GSE11495 while the sentence beside it names GSE114952", "8 of 8 named dataset(s) confirmed present in the archive they name"], "undetermined": ["2 resource(s) in an availability statement could not be resolved to a role: GSM4800803, GSM4800807"]}, {"name": "code_availability", "label": "Code availability", "weight": 20, "floor": 16, "ceiling": 20, "assessed": true, "reason": "", "settled": 16, "basis": ["2 code resource(s) named in an availability statement", "named as a resolvable repository, not 'available on request'", "1 repository(ies) resolved and read: mcgilldinglab/MATES@87c1218603", "49 source file(s) and 25 runnable command(s) present"], "undetermined": ["no file is named for a figure, so whether the repository covers each published figure could not be determined"]}, {"name": "environment_specification", "label": "Environment specification", "weight": 15, "floor": 12, "ceiling": 12, "assessed": true, "reason": "", "settled": 15, "basis": ["dependencies declared in mcgilldinglab/MATES:requirements.txt, mcgilldinglab/MATES:setup.py", "interpreter pinned to python 3.9, but only in mcgilldinglab/MATES:README.md", "94 of 97 distinct packages resolve to one version", "torch is pinned to ==2.0.1 in mcgilldinglab/MATES:requirements.txt and ==2.0.0 in mcgilldinglab/MATES:setup.py"], "undetermined": []}, {"name": "parameters_configuration", "label": "Parameters and configuration", "weight": 10, "floor": 3, "ceiling": 6, "assessed": true, "reason": "", "settled": 7, "basis": ["1 runnable command(s) given", "1 of 1 named flag(s) carry no value", "only 2 of 20 declared tools pinned to a version"], "undetermined": ["30 flag(s) carry concrete values in repository commands (e.g. --species Human/Mouse), but nothing identifies them as the configuration behind the published results"]}, {"name": "method_completeness", "label": "Method completeness", "weight": 15, "floor": 8, "ceiling": 15, "assessed": true, "reason": "", "settled": 8, "basis": ["the method's implementation is present: 49 source file(s)", "the steps are described in mcgilldinglab/MATES:README.md, mcgilldinglab/MATES:common_errors.md, mcgilldinglab/MATES:example/README.md", "minimap2 is run by the repository and not named in the paper"], "undetermined": ["whether the description covers every preprocessing choice needs a model of what the method requires, which this pipeline does not have", "the Methods section defers to 4 supplementary item(s) (Supplementary Figure 19, Supplementary Figure 15, Supplementary Figure 20, Supplementary Note 1) whose contents were not read, so the score above covers the article body only"]}, {"name": "execution_instructions", "label": "Execution instructions", "weight": 10, "floor": 8, "ceiling": 10, "assessed": true, "reason": "", "settled": 8, "basis": ["25 command(s), e.g. run_velocyto.sh", "19 command(s) shown in the documentation", "installation or environment setup is shown as a command"], "undetermined": ["12 input(s) in the documented commands are placeholders the user must supply: input.bam, sample_name_R1_001.fastq.gz, sample_name_R3_001.fastq.gz, sample_name_R2_001.fastq.gz"]}, {"name": "result_traceability", "label": "Result traceability", "weight": 10, "floor": 0, "ceiling": 10, "assessed": true, "reason": "", "settled": 0, "basis": ["7 figure(s) in the paper, no file named for any of them"], "undetermined": ["figures may be generated by a pipeline step whose name says what it computes rather than which figure it fills, which this cannot tell apart from no figure code at all"]}], "figures": [{"figure_id": "mates-p3-fig1", "label": "Fig. 1", "page": 3, "document": "", "caption": "Fig. 1 | MATES methodology for TE quanti\ufb01cation and analysis. a Raw reads are aligned to the reference genome, accounting for multi-mapping reads at TEs' loci. b TE coverage vectors, including unique reads coverage vector Vu and multi reads coverage vector Vm, are constructed, capturing reads' distribution information. c An AutoEncoder model extracts latent embeddings from unique reads coverage ve", "image": "mates-p3-fig1.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "workflow", "workflow_steps": ["Reads", "Alignment", "TE Coverage Vector Construction", "AutoEncoder", "Multi-Layer Perceptron", "Clustering", "Marker TE", "Marker Gene", "BigWig File Generation", "Visualization"], "tools_named": ["MATES"], "corroborated": ["tools_named:MATES"], "unverified": [], "misfiled": []}, {"figure_id": "mates-p4-fig2", "label": "Fig. 2", "page": 4, "document": "", "caption": "Fig. 2 | MATES enhances cell clustering and biomarker discovery in mouse chemical reprogramming. a, b UMAP plots illustrating MATES's ef\ufb01cacy in cell clustering by integrating TEs and genes. a is colored by Leiden clustering results, while (b) is colored according to the reprogramming stages, highlighting identi\ufb01ed gene (purple) and TE (red) biomarkers. c, d Additional UMAP plots emphasizing MATES", "image": "mates-p4-fig2.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "heatmap", "workflow_steps": ["Leiden clustering", "Reprogramming stages", "TE clustering", "Gene clustering", "Read alignment", "Clustering assessment"], "tools_named": [], "corroborated": [], "unverified": [], "misfiled": []}, {"figure_id": "mates-p6-fig3", "label": "Fig. 3", "page": 6, "document": "", "caption": "Fig. 3 | MATES quanti\ufb01es disease-related TE expression in Smart-Seq2 single- cell RNA-seq data. a, b UMAP plots showcase cell clustering informed by gene and TE markers. \u201cMATES\u201d or \u201cGene+TE\u201d signi\ufb01es combined gene expression with TE data quanti\ufb01ed by MATES. Initially, MATES UMAPs are colored by Leiden clusters (a), then by cell type, neoplastic (EGFR, HUERS-P1-int, and HERVK-int), and immune cell ", "image": "mates-p6-fig3.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "heatmap", "workflow_steps": ["Leiden", "Cell_Type", "MATES_TE", "MATES_TE_Locus"], "tools_named": ["UMAP", "Dot_plot", "Cluster_Assessment"], "corroborated": ["tools_named:UMAP"], "unverified": ["tools_named:Dot_plot", "tools_named:Cluster_Assessment"], "misfiled": []}, {"figure_id": "mates-p8-fig4", "label": "Fig. 4", "page": 8, "document": "", "caption": "Fig. 4 | MATES versatility application on adult mouse brain scATAC-seq data. a\u2013d UMAP plots demonstrate the effectiveness of MATES quanti\ufb01cation in cell clustering and identifying signature TE markers, using both TEs and Peaks for clustering, with (a) displaying Leiden clusters, and (b) illustrating cell types and TE markers. Key TE biomarkers such as RMER16_Mm, RLTR44B in macrophages, MamRep434, ", "image": "mates-p8-fig4.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "heatmap", "workflow_steps": ["Leiden Clustering", "Cell Type Identification", "TE Marker Identification", "Locus Level TE Quantification", "Clustering Assessment"], "tools_named": ["MATES", "UMAP", "Dot Plot", "Bar Chart"], "corroborated": ["tools_named:MATES", "tools_named:UMAP", "tools_named:Dot Plot"], "unverified": ["accessions_visible:chr13|89384655|89385083", "accessions_visible:chr2|164523433|164523819", "accessions_visible:chr4|139943623|139943728|MamRep434", "accessions_visible:chr2|138897257|138897398|MamRep434", "accessions_visible:chr2|28397556|28397682|MamRep434", "accessions_visible:chr19|40434224|40434373|MamRep434", "accessions_visible:chr4|6226796|6227248|RLTR44B", "accessions_visible:chr2|164523433|164523819|RLTR44B", "accessions_visible:chr13|89384655|89385083|RLTR44B", "accessions_visible:chr9|23668399|23668817|RLTR44B", "tools_named:Bar Chart"], "misfiled": ["accessions_visible:chr13|89384655|89385083", "accessions_visible:chr2|164523433|164523819", "accessions_visible:chr4|139943623|139943728|MamRep434", "accessions_visible:chr2|138897257|138897398|MamRep434", "accessions_visible:chr2|28397556|28397682|MamRep434", "accessions_visible:chr19|40434224|40434373|MamRep434", "accessions_visible:chr4|6226796|6227248|RLTR44B", "accessions_visible:chr2|164523433|164523819|RLTR44B", "accessions_visible:chr13|89384655|89385083|RLTR44B", "accessions_visible:chr9|23668399|23668817|RLTR44B"]}, {"figure_id": "mates-p10-fig5", "label": "Fig. 5", "page": 10, "document": "", "caption": "Fig. 5 | Multi-modal TE analysis in human PBMCs using MATES. a, b UMAP plots of joint MATES clustering using both scRNA and scATAC modalities, with (a) illustrating Leiden clusters and (b) detailing cell type clusters. c\u2013f TE quanti\ufb01cation across modalities highlights the complementarity of multi-modal TE quanti\ufb01cation. Here, c, d feature UMAP clustering by Gene and TE in the scRNA modality, while", "image": "mates-p10-fig5.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "heatmap", "workflow_steps": ["scRNA", "scATAC", "TE_expression", "chromatin_accessibility"], "tools_named": ["UMAP", "Leiden", "Gene", "Peak", "scRNA", "scATAC", "TE_expression", "chromatin_accessibility"], "corroborated": ["tools_named:UMAP", "tools_named:Leiden", "tools_named:Gene", "tools_named:Peak", "tools_named:scRNA", "tools_named:scATAC"], "unverified": ["tools_named:TE_expression", "tools_named:chromatin_accessibility"], "misfiled": []}, {"figure_id": "mates-p12-fig6", "label": "Fig. 6", "page": 12, "document": "", "caption": "Fig. 6 | Benchmarking MATES performance in diverse single-cell datasets. This assessment highlights MATES's ef\ufb01ciency in cell clustering, evaluated through the Adjusted Rand Index (ARI) and Normalized Mutual Information (NMI), using dif- ferent TE quanti\ufb01cation strategies. a, b The impact of various TE quanti\ufb01cation methods on cell clustering is compared within the 10x scRNA Dataset of Chemical Re", "image": "mates-p12-fig6.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "schematic", "workflow_steps": ["scRNA", "scATAC", "Clustering"], "tools_named": ["ARI", "NMI", "scTE", "SoloTE", "MATES"], "corroborated": ["tools_named:ARI", "tools_named:NMI", "tools_named:scTE", "tools_named:SoloTE", "tools_named:MATES"], "unverified": [], "misfiled": []}, {"figure_id": "mates-p13-fig7", "label": "Fig. 7", "page": 13, "document": "", "caption": "Fig. 7 | Validation of MATES TE quanti\ufb01cation using nanopore long-read single- cell sequencing and simulation. a\u2013c Analyze the correlation between TE expression quanti\ufb01ed by (a) MATES, (b) scTE, and (c) SoloTE from real 10x short- read data and the nanopore long-read sequencing for the same set of cells. This comparison is at the subfamily level. d The distribution of lengths of Alu family TE regi", "image": "mates-p13-fig7.png", "read": true, "model": "qwen2.5vl:7b", "figure_type": "schematic", "workflow_steps": ["Short Read Expression", "Long Read Expression", "Alu Family TE Locus Length Distribution", "Simulated Ground Truth", "Captured Ground Truth Reads Proportion"], "tools_named": ["MATES", "scTE", "SoloTE"], "corroborated": ["tools_named:MATES", "tools_named:scTE", "tools_named:SoloTE"], "unverified": [], "misfiled": []}], "supplements": {"inventory": "inventory_unavailable", "summary": {"declared": 0, "may_carry_method_detail": 0, "referenced_in_prose": 21, "deferred_from_methods": 4, "deferred_unread": 4, "received": 0, "contents_read": 0}, "notes": ["a pdf input carries no supplement manifest, so which files the paper published could not be listed. This is a limit of the input, NOT a paper that published none.", "the Methods section defers to 4 supplementary item(s), 4 of which were not supplied (Supplementary Figure 19, Supplementary Figure 15, Supplementary Figure 20, Supplementary Note 1); the detail they carry was not assessed either way."], "declared_files": [], "references": [{"label": "Supplementary Figure 1", "mentions": 6, "in_methods": false}, {"label": "Supplementary Figure 19", "mentions": 6, "in_methods": true}, {"label": "Supplementary Figure 2", "mentions": 6, "in_methods": false}, {"label": "Supplementary Figure 6", "mentions": 5, "in_methods": false}, {"label": "Supplementary Figure 10", "mentions": 4, "in_methods": false}, {"label": "Supplementary Figure 7", "mentions": 4, "in_methods": false}, {"label": "Supplementary Figure 9", "mentions": 4, "in_methods": false}, {"label": "Supplementary Figure 15", "mentions": 3, "in_methods": true}, {"label": "Supplementary Figure 5", "mentions": 3, "in_methods": false}, {"label": "Supplementary Figure 14", "mentions": 2, "in_methods": false}, {"label": "Supplementary Figure 20", "mentions": 2, "in_methods": true}, {"label": "Supplementary Figure 8", "mentions": 2, "in_methods": false}, {"label": "Supplementary Data 1", "mentions": 1, "in_methods": false}, {"label": "Supplementary Data 2", "mentions": 1, "in_methods": false}, {"label": "Supplementary Figure 12", "mentions": 1, "in_methods": false}, {"label": "Supplementary Figure 13", "mentions": 1, "in_methods": false}, {"label": "Supplementary Figure 16", "mentions": 1, "in_methods": false}, {"label": "Supplementary Figure 17", "mentions": 1, "in_methods": false}, {"label": "Supplementary Figure 18", "mentions": 1, "in_methods": false}, {"label": "Supplementary Information", "mentions": 1, "in_methods": false}, {"label": "Supplementary Note 1", "mentions": 1, "in_methods": true}], "received_files": []}, "graph": {"assessable": true, "summary": {"nodes": 58, "edges": 56, "by_kind": {"repository": 1, "result": 7, "entry_point": 23, "input": 11, "tool": 16}, "verdicts": {"satisfied": 0, "broken": 1, "unverified": 0, "unmapped": 29}}, "nodes": [{"kind": "repository", "id": "repo:mcgilldinglab/MATES", "label": "mcgilldinglab/MATES"}, {"kind": "result", "id": "figure:1", "label": "Figure 1"}, {"kind": "result", "id": "figure:2", "label": "Figure 2"}, {"kind": "result", "id": "figure:3", "label": "Figure 3"}, {"kind": "result", "id": "figure:4", "label": "Figure 4"}, {"kind": "result", "id": "figure:5", "label": "Figure 5"}, {"kind": "result", "id": "figure:6", "label": "Figure 6"}, {"kind": "result", "id": "figure:7", "label": "Figure 7"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:MATES/scripts/Intronic/run_velocyto.sh::run_velocyto.sh", "label": "run_velocyto.sh", "detail": "pip install velocyto"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_long.sh::split_bc_long.sh", "label": "split_bc_long.sh", "detail": "paste \"$1\" \"$2\" \"$3\" | while IFS=\"$(printf '\\t')\" read -r line1 line2 line3;"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_m.sh::split_bc_m.sh", "label": "split_bc_m.sh", "detail": "paste \"$1\" \"$2\" | while IFS=\"$(printf '\\t')\" read -r line1 line2; do"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_u.sh::split_bc_u.sh", "label": "split_bc_u.sh", "detail": "paste \"$1\" \"$2\" | while IFS=\"$(printf '\\t')\" read -r line1 line2; do"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:MATES/scripts/split_u_m.sh::split_u_m.sh", "label": "split_u_m.sh", "detail": "paste \"$1\" \"$2\" | while IFS=\"$(printf '\\t')\" read -r line1 line2;"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/realignUnmapped.sh::realignUnmapped.sh", "label": "realignUnmapped.sh", "detail": "samtools view sample.bam | cut -f 1 | sort | uniq > mapped_read_names.txt"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/10X_visium_example/10X_visium_example.ipynb::10X_visium_example.ipynb", "label": "10X_visium_example.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/sample_pipeline.ipynb::sample_pipeline.ipynb", "label": "sample_pipeline.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/sample_pipeline_intronic.ipynb::sample_pipeline_intronic.ipynb", "label": "sample_pipeline_intronic.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/simple_mode_sample_pipeline.ipynb::simple_mode_sample_pipeline.ipynb", "label": "simple_mode_sample_pipeline.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/pipeline_tutorial.ipynb::pipeline_tutorial.ipynb", "label": "pipeline_tutorial.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/scATAC/scATAC_Peak_TE_analysis.ipynb::scATAC_Peak_TE_analysis.ipynb", "label": "scATAC_Peak_TE_analysis.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/scRNA/10X/scRNA_10X_GeneTE_Analysis.ipynb::scRNA_10X_GeneTE_Analysis.ipynb", "label": "scRNA_10X_GeneTE_Analysis.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_GeneTE_Analysis.ipynb::scRNA_SmartSeq_GeneTE_Analysis.ipynb", "label": "scRNA_SmartSeq_GeneTE_Analysis.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_TE_Analysis.ipynb::scRNA_SmartSeq_TE_Analysis.ipynb", "label": "scRNA_SmartSeq_TE_Analysis.ipynb"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:README.md::conda", "label": "conda", "detail": "conda create -n mates_env python=3.9"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:README.md::python", "label": "python", "detail": "python -m ipykernel install --user --name=mates_env"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:common_errors.md::samtools", "label": "samtools", "detail": "samtools reheader -c 'perl -pe \"s/^(@SQ.*\\tSN:)([^chr][^\\t\\s]*)(\\s|\\$)/\\$1chr\\$2\\$3/\"' input.bam > output.bam"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/README.md::conda", "label": "conda", "detail": "conda create -n mates_env python=3.9"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/README.md::python", "label": "python", "detail": "python -m ipykernel install --user --name=mates_env"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:example/README.md::STAR", "label": "STAR", "detail": "STAR --soloType CB_UMI_Simple --soloCBwhitelist barcode_whitelist  --soloMultiMappers EM --runThreadN 64 --genomeDir path_to_genome  --outFileNamePrefix STAR_Solo/sample_name --readFilesCommand zcat  --readFilesIn sample_name_R1_001.fastq.gz sample_name_R3_001.fastq.gz sample_name_R2_001.fastq.gz  --outSAMtype BAM SortedByCoordinate --quantMode GeneCounts  --outSAMattributes CR UR CY UY CB UB NH HI"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/Tut_LongRead.md::samtools", "label": "samtools", "detail": "samtools view -bS long_read_sam/sample.sam > long_read_bam/sample.bam"}, {"kind": "entry_point", "id": "entry:mcgilldinglab/MATES:tutorial/reference_downloading.md::python", "label": "python", "detail": "python build_reference.py --species Other --other_species_TE Drosophila_TE.csv --other_species_GTF dm6.ensGene.gtf"}, {"kind": "input", "id": "input:sample.bam", "label": "sample.bam", "status": "absent"}, {"kind": "input", "id": "input:input.bam", "label": "input.bam", "status": "user_supplied"}, {"kind": "input", "id": "input:sample_name_R1_001.fastq.gz", "label": "sample_name_R1_001.fastq.gz", "status": "user_supplied"}, {"kind": "input", "id": "input:sample_name_R3_001.fastq.gz", "label": "sample_name_R3_001.fastq.gz", "status": "user_supplied"}, {"kind": "input", "id": "input:sample_name_R2_001.fastq.gz", "label": "sample_name_R2_001.fastq.gz", "status": "user_supplied"}, {"kind": "input", "id": "input:sample/sample_1.fastq.gz", "label": "sample/sample_1.fastq.gz", "status": "user_supplied"}, {"kind": "input", "id": "input:sample/sample_2.fastq.gz", "label": "sample/sample_2.fastq.gz", "status": "user_supplied"}, {"kind": "input", "id": "input:Drosophila_TE.csv", "label": "Drosophila_TE.csv", "status": "user_supplied"}, {"kind": "input", "id": "input:dm6.ensGene.gtf", "label": "dm6.ensGene.gtf", "status": "user_supplied"}, {"kind": "input", "id": "input:long_read_sam/sample.sam", "label": "long_read_sam/sample.sam", "status": "user_supplied"}, {"kind": "input", "id": "input:long_read_bam/sample.bam", "label": "long_read_bam/sample.bam", "status": "user_supplied"}, {"kind": "tool", "id": "tool:AnnData", "label": "AnnData"}, {"kind": "tool", "id": "tool:bedtools", "label": "bedtools"}, {"kind": "tool", "id": "tool:conda", "label": "conda"}, {"kind": "tool", "id": "tool:Ensembl", "label": "Ensembl"}, {"kind": "tool", "id": "tool:GENCODE", "label": "GENCODE"}, {"kind": "tool", "id": "tool:minimap2", "label": "minimap2"}, {"kind": "tool", "id": "tool:pysam", "label": "pysam"}, {"kind": "tool", "id": "tool:Python", "label": "Python"}, {"kind": "tool", "id": "tool:PyTorch", "label": "PyTorch"}, {"kind": "tool", "id": "tool:RepeatMasker", "label": "RepeatMasker"}, {"kind": "tool", "id": "tool:samtools", "label": "samtools"}, {"kind": "tool", "id": "tool:Scanpy", "label": "Scanpy"}, {"kind": "tool", "id": "tool:SeqKit", "label": "SeqKit"}, {"kind": "tool", "id": "tool:STAR", "label": "STAR"}, {"kind": "tool", "id": "tool:UCSC", "label": "UCSC"}, {"kind": "tool", "id": "tool:Velocyto", "label": "Velocyto"}], "edges": [{"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:MATES/scripts/Intronic/run_velocyto.sh::run_velocyto.sh"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_long.sh::split_bc_long.sh"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_m.sh::split_bc_m.sh"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_u.sh::split_bc_u.sh"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:MATES/scripts/split_u_m.sh::split_u_m.sh"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/realignUnmapped.sh::realignUnmapped.sh"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/10X_visium_example/10X_visium_example.ipynb::10X_visium_example.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/sample_pipeline.ipynb::sample_pipeline.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/sample_pipeline_intronic.ipynb::sample_pipeline_intronic.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/simple_mode_sample_pipeline.ipynb::simple_mode_sample_pipeline.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/pipeline_tutorial.ipynb::pipeline_tutorial.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/scATAC/scATAC_Peak_TE_analysis.ipynb::scATAC_Peak_TE_analysis.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/scRNA/10X/scRNA_10X_GeneTE_Analysis.ipynb::scRNA_10X_GeneTE_Analysis.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_GeneTE_Analysis.ipynb::scRNA_SmartSeq_GeneTE_Analysis.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_TE_Analysis.ipynb::scRNA_SmartSeq_TE_Analysis.ipynb"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:README.md::conda"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:README.md::conda"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:README.md::conda"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:common_errors.md::samtools"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::conda"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::conda"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::conda"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::STAR"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::STAR"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:example/README.md::python"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/Tut_LongRead.md::samtools"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/Tut_LongRead.md::samtools"}, {"kind": "provides", "source": "repo:mcgilldinglab/MATES", "target": "entry:mcgilldinglab/MATES:tutorial/reference_downloading.md::python"}, {"kind": "reads", "source": "entry:mcgilldinglab/MATES:example/realignUnmapped.sh::realignUnmapped.sh", "target": "input:sample.bam", "evidence": "mcgilldinglab/MATES:example/realignUnmapped.sh"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:input.bam", "evidence": "mcgilldinglab/MATES:common_errors.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:sample_name_R1_001.fastq.gz", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:sample_name_R3_001.fastq.gz", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:sample_name_R2_001.fastq.gz", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:sample/sample_1.fastq.gz", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:sample/sample_2.fastq.gz", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:Drosophila_TE.csv", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:dm6.ensGene.gtf", "evidence": "mcgilldinglab/MATES:example/README.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:long_read_sam/sample.sam", "evidence": "mcgilldinglab/MATES:tutorial/Tut_LongRead.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:long_read_bam/sample.bam", "evidence": "mcgilldinglab/MATES:tutorial/Tut_LongRead.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:Drosophila_TE.csv", "evidence": "mcgilldinglab/MATES:tutorial/reference_downloading.md"}, {"kind": "reads", "source": "repo:mcgilldinglab/MATES", "target": "input:dm6.ensGene.gtf", "evidence": "mcgilldinglab/MATES:tutorial/reference_downloading.md"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:tutorial/scATAC/scATAC_Peak_TE_analysis.ipynb::scATAC_Peak_TE_analysis.ipynb", "target": "tool:AnnData", "evidence": "import anndata as ad"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:MATES/scripts/Intronic/run_velocyto.sh::run_velocyto.sh", "target": "tool:conda", "evidence": "# # Define the conda environment"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:example/sample_pipeline_intronic.ipynb::sample_pipeline_intronic.ipynb", "target": "tool:GENCODE", "evidence": "#You can edit the path of gtf ('gencode.vM10.annotation.gtf') according to the location in your device"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:example/10X_visium_example/10X_visium_example.ipynb::10X_visium_example.ipynb", "target": "tool:pysam", "evidence": "import pysam"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_long.sh::split_bc_long.sh", "target": "tool:Python", "evidence": "python MATES/scripts/split_bam_by_bc.py \"$4\" ${line2} ${line3} \\"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_long.sh::split_bc_long.sh", "target": "tool:samtools", "evidence": "find ./long_read/${line}/by_barcode/*.bam | parallel -j \"$4\" --no-notice \"samtools sort {} -o {} && samtools index {}\""}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:tutorial/scATAC/scATAC_Peak_TE_analysis.ipynb::scATAC_Peak_TE_analysis.ipynb", "target": "tool:Scanpy", "evidence": "import scanpy as sc"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:example/realignUnmapped.sh::realignUnmapped.sh", "target": "tool:SeqKit", "evidence": "seqkit grep -v -f mapped_read_names.txt sample_1.fastq.gz > unmapped_R1.fastq"}, {"kind": "calls", "source": "entry:mcgilldinglab/MATES:MATES/scripts/Intronic/run_velocyto.sh::run_velocyto.sh", "target": "tool:Velocyto", "evidence": "# Check if velocyto is installed, if not install it"}], "paths": [{"start": "figure:1", "verdict": "unmapped", "nodes": ["figure:1"], "reason": "no edge leaves result 'Figure 1', so what it needs is undetermined"}, {"start": "figure:2", "verdict": "unmapped", "nodes": ["figure:2"], "reason": "no edge leaves result 'Figure 2', so what it needs is undetermined"}, {"start": "figure:3", "verdict": "unmapped", "nodes": ["figure:3"], "reason": "no edge leaves result 'Figure 3', so what it needs is undetermined"}, {"start": "figure:4", "verdict": "unmapped", "nodes": ["figure:4"], "reason": "no edge leaves result 'Figure 4', so what it needs is undetermined"}, {"start": "figure:5", "verdict": "unmapped", "nodes": ["figure:5"], "reason": "no edge leaves result 'Figure 5', so what it needs is undetermined"}, {"start": "figure:6", "verdict": "unmapped", "nodes": ["figure:6"], "reason": "no edge leaves result 'Figure 6', so what it needs is undetermined"}, {"start": "figure:7", "verdict": "unmapped", "nodes": ["figure:7"], "reason": "no edge leaves result 'Figure 7', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:MATES/scripts/Intronic/run_velocyto.sh::run_velocyto.sh", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:MATES/scripts/Intronic/run_velocyto.sh::run_velocyto.sh", "tool:conda"], "reason": "reaches 'conda' but no data, and whether that tool is installable at a usable version is never checked"}, {"start": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_long.sh::split_bc_long.sh", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:MATES/scripts/split_bc_long.sh::split_bc_long.sh", "tool:Python"], "reason": "reaches 'Python' but no data, and whether that tool is installable at a usable version is never checked"}, {"start": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_m.sh::split_bc_m.sh", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:MATES/scripts/split_bc_m.sh::split_bc_m.sh"], "reason": "no edge leaves entry_point 'split_bc_m.sh', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:MATES/scripts/split_bc_u.sh::split_bc_u.sh", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:MATES/scripts/split_bc_u.sh::split_bc_u.sh"], "reason": "no edge leaves entry_point 'split_bc_u.sh', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:MATES/scripts/split_u_m.sh::split_u_m.sh", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:MATES/scripts/split_u_m.sh::split_u_m.sh"], "reason": "no edge leaves entry_point 'split_u_m.sh', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:example/realignUnmapped.sh::realignUnmapped.sh", "verdict": "broken", "nodes": ["entry:mcgilldinglab/MATES:example/realignUnmapped.sh::realignUnmapped.sh", "input:sample.bam"], "reason": "sample.bam is named but not present in the repository"}, {"start": "entry:mcgilldinglab/MATES:example/10X_visium_example/10X_visium_example.ipynb::10X_visium_example.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/10X_visium_example/10X_visium_example.ipynb::10X_visium_example.ipynb", "tool:pysam"], "reason": "reaches 'pysam' but no data, and whether that tool is installable at a usable version is never checked"}, {"start": "entry:mcgilldinglab/MATES:example/sample_pipeline.ipynb::sample_pipeline.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/sample_pipeline.ipynb::sample_pipeline.ipynb"], "reason": "no edge leaves entry_point 'sample_pipeline.ipynb', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:example/sample_pipeline_intronic.ipynb::sample_pipeline_intronic.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/sample_pipeline_intronic.ipynb::sample_pipeline_intronic.ipynb", "tool:GENCODE"], "reason": "reaches 'GENCODE' but no data, and whether that tool is installable at a usable version is never checked"}, {"start": "entry:mcgilldinglab/MATES:example/simple_mode_sample_pipeline.ipynb::simple_mode_sample_pipeline.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/simple_mode_sample_pipeline.ipynb::simple_mode_sample_pipeline.ipynb"], "reason": "no edge leaves entry_point 'simple_mode_sample_pipeline.ipynb', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:tutorial/pipeline_tutorial.ipynb::pipeline_tutorial.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/pipeline_tutorial.ipynb::pipeline_tutorial.ipynb"], "reason": "no edge leaves entry_point 'pipeline_tutorial.ipynb', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:tutorial/scATAC/scATAC_Peak_TE_analysis.ipynb::scATAC_Peak_TE_analysis.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/scATAC/scATAC_Peak_TE_analysis.ipynb::scATAC_Peak_TE_analysis.ipynb", "tool:AnnData"], "reason": "reaches 'AnnData' but no data, and whether that tool is installable at a usable version is never checked"}, {"start": "entry:mcgilldinglab/MATES:tutorial/scRNA/10X/scRNA_10X_GeneTE_Analysis.ipynb::scRNA_10X_GeneTE_Analysis.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/scRNA/10X/scRNA_10X_GeneTE_Analysis.ipynb::scRNA_10X_GeneTE_Analysis.ipynb"], "reason": "no edge leaves entry_point 'scRNA_10X_GeneTE_Analysis.ipynb', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_GeneTE_Analysis.ipynb::scRNA_SmartSeq_GeneTE_Analysis.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_GeneTE_Analysis.ipynb::scRNA_SmartSeq_GeneTE_Analysis.ipynb"], "reason": "no edge leaves entry_point 'scRNA_SmartSeq_GeneTE_Analysis.ipynb', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_TE_Analysis.ipynb::scRNA_SmartSeq_TE_Analysis.ipynb", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/scRNA/Smart_seq2/scRNA_SmartSeq_TE_Analysis.ipynb::scRNA_SmartSeq_TE_Analysis.ipynb"], "reason": "no edge leaves entry_point 'scRNA_SmartSeq_TE_Analysis.ipynb', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:README.md::conda", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:README.md::conda"], "reason": "no edge leaves entry_point 'conda', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:README.md::python", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:README.md::python"], "reason": "no edge leaves entry_point 'python', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:common_errors.md::samtools", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:common_errors.md::samtools"], "reason": "no edge leaves entry_point 'samtools', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:example/README.md::conda", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/README.md::conda"], "reason": "no edge leaves entry_point 'conda', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:example/README.md::python", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/README.md::python"], "reason": "no edge leaves entry_point 'python', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:example/README.md::STAR", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:example/README.md::STAR"], "reason": "no edge leaves entry_point 'STAR', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:tutorial/Tut_LongRead.md::samtools", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/Tut_LongRead.md::samtools"], "reason": "no edge leaves entry_point 'samtools', so what it needs is undetermined"}, {"start": "entry:mcgilldinglab/MATES:tutorial/reference_downloading.md::python", "verdict": "unmapped", "nodes": ["entry:mcgilldinglab/MATES:tutorial/reference_downloading.md::python"], "reason": "no edge leaves entry_point 'python', so what it needs is undetermined"}], "notes": []}, "report_markdown": "# Reproducibility readiness: mates\n\n**87% documented** (61 of 70 settled points, rubric v0.1), at 70% coverage of the rubric, 0 hard blockers, 6 major and 3 minor problems across 24 flagged items.\n\nThis measures how much of what a reproduction needs is *written down*. It is not a\nclaim that the work reproduces, and it is not a claim that it does not: nothing here\nwas executed.\n\nThe band is **61-91 of 100**: the floor is what the evidence proves,\nthe ceiling adds back what this audit could not settle either way. The percentage\ndivides by the settled points only, so unsettled ones are never counted against the\npaper -- which also means a paper this audit could barely read scores as though its\nunread parts matched its read ones. Coverage is how much to trust the percentage.\n\n| criterion | points | of |\n|---|---|---:|\n| data availability | 14-18 | 20 |\n| code availability | 16-20 | 20 |\n| environment specification | 12 | 15 |\n| parameters configuration | 3-6 | 10 |\n| method completeness | 8-15 | 15 |\n| execution instructions | 8-10 | 10 |\n| result traceability | 0-10 | 10 |\n\n## Before you start\n\n### Major issues (17)\n\n- Reach `GSE114952` by its accession rather than the printed link, which points elsewhere.\n  - *a declared resource does not resolve* \u2014 the link beside it resolves to GSE11495\n- Decide which `torch` version is correct before building the environment.\n  - *version inconsistency between declarations* \u2014 ==2.0.1 in mcgilldinglab/MATES:requirements.txt, ==2.0.0 in mcgilldinglab/MATES:setup.py\n- Find out how `minimap2` was configured. The code runs it and the paper does not describe it, so following the methods section builds a different pipeline.\n  - *preprocessing unclear* \u2014 mcgilldinglab/MATES:tutorial/Tut_LongRead.md: The raw fastq files are aligned using minimap2 or pipeline of your choose.\n- Recover a value for `--outFilterMultimapNmax`.\n  - *critical hyperparameters absent* \u2014 \u2026them using STARsolo with the \u2018--outFilterMultimapNmax\u2019 option (For details please refer to\u2026\n- Establish which release of `RepeatMasker` was used. A build name is not a version.\n  - *reference genome or annotation unspecified* \u2014 This allows us to provide a comprehensive overview of genomic repeats in our study.\u2026\n- Pin `bedtools`. The paper names it and never versions it.\n  - *software version missing* \u2014 This step, executed using the bedtools, involves trimming the TE reference against the gene reference alignment. Such\u2026\n- Pin `Cell Ranger`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026ATAC-seq read mapping tools such as CellRanger ATAC which discard these multi-mapping reads. We then applied MATES to the bam\u2026\n- Pin `IGV`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026files and Interactive Genomic Viewer (IGV) plots, enabling researchers to visually explore and interpret read assignments for\u2026\n- Pin `Python`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026Code availability MATES, developed as a Python-based tool, is publicly accessible and comes with comprehensive documentation. It can\u2026\n- Pin `samtools`. The paper names it and never versions it.\n  - *software version missing* \u2014 Following alignment, samtools is used to separately extract unique mapping reads and multi-mapping reads from\u2026\n- Pin `scTE`. The paper names it and never versions it.\n  - *software version missing* \u2014 SoloTE addresses the challenge of repetitive\u2026\n- Pin `SoloTE`. The paper names it and never versions it.\n  - *software version missing* \u2014 SoloTE addresses the challenge of repetitive sequence assignment\u2026\n- Pin `SQuIRE`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026at the bulk level, such as Squire, TEtranscripts, and Telescope, emerging single-cell methods like scTE and SoloTE\u2026\n- Pin `STAR`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026files) are mapped to the genome using STAR for Smart-Seq2 scRNA-seq and STAR-solo for 10x scRNA-seq, and the mapped reads\u2026\n- Pin `STARsolo`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026FASTQ files and realigning them using STARsolo with the \u2018--outFilterMultimapNmax\u2019 option (For details please refer to\u2026\n- Pin `Telescope`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026such as Squire, TEtranscripts, and Telescope, emerging single-cell methods like scTE and SoloTE remain limited. SoloTE addresses\u2026\n- Pin `TEtranscripts`. The paper names it and never versions it.\n  - *software version missing* \u2014 \u2026at the bulk level, such as Squire, TEtranscripts, and Telescope, emerging single-cell methods like scTE and SoloTE remain limited.\u2026\n\n### Minor issues (7)\n\n- Supply `sample.bam`. A repository script names it and the repository does not hold it.\n  - *referenced file that does not exist* \u2014 named by mcgilldinglab/MATES:example/realignUnmapped.sh and absent from every repository\n- Expect build friction: `python 3.9` no longer receives fixes.\n  - *the pinned interpreter is out of support* \u2014 support ended 2025-10-31; pinned in mcgilldinglab/MATES:README.md\n- Pin `Polyester` if the results depend on it.\n  - *package version missing* \u2014 Using Polyester, a tool that simulates reads directly from specified genomic regions and produces\u2026\n- Pin `pysam` if the results depend on it.\n  - *package version missing* \u2014 In this context, \u201ccoverage\u201d refers to the count of sequencing\u2026\n- Pin `Scanpy` if the results depend on it.\n  - *package version missing* \u2014 \u2026the biomarker calling method from SCANPY, which systematically identifies signature genes and TEs that show higher expression\u2026\n- Pin `Seurat` if the results depend on it.\n  - *package version missing* \u2014 The resulting integrated multi-omics TE matrices offered by MATES provide\u2026\n- Pin `Signac` if the results depend on it.\n  - *package version missing* \u2014 \u2026following the workflow provided in the Signac tutorial (https://stuartlab.org/signac/articles/pbmc_vignette). The 10x Multi-Omics\u2026\n\nSeverity here is what the documents show, not what stopped anyone. A tool named\nwithout a version is a major issue by blueprint \u00a722's taxonomy whether or not it\nturns out to matter, and which gaps actually block a reproduction is not visible\nfrom a paper. Expect this list to be longer than the one a reproduction attempt\nwould produce.\n\n## What is required\n\nEvery resource either document presents as needed, with where it was read.\n\n| need | resource | status | where |\n|---|---|---|---|\n| data (third-party) | `GSM5145863` | named | Data availability, segment 20 |\n| data (third-party) | `GSE11495` | named | Data availability, segment 20 |\n| data (third-party) | `GSE114952` | named | Data availability, segment 20 |\n| data (third-party) | `GSE156991` | named | Data availability, segment 20 |\n| data (third-party) | `GSE158450` | named | Data availability, segment 20 |\n| data (third-party) | `GSE168553` | named | Data availability, segment 20 |\n| data (third-party) | `GSE212945` | named | Data availability, segment 20 |\n| data (third-party) | `GSE84465` | named | Data availability, segment 20 |\n| data (third-party) | `https://support.10xgenomics.com/single-cell-atac/datasets/1.2.0/atac_v1_adult_brain_fresh_5k` | named | Data availability, segment 20 |\n| data (third-party) | `https://support.10xgenomics.com/single-cell-multiome-atac-gex/datasets/1.0.0/pbmc_granulocyte_sorted_10k` | named | Data availability, segment 20 |\n| code | `github.com/mcgilldinglab/MATES` | read at `87c1218603` | Code availability, segment 20 |\n| code | `https://mates.cellcycle.org` | named, not a git host | Code availability, segment 20 |\n| interpreter | `python 3.9` | pinned, out of support since 2025-10-31 | `mcgilldinglab/MATES:README.md` |\n| packages | 97 distinct | 94 resolve to one version | `mcgilldinglab/MATES:requirements.txt`, `mcgilldinglab/MATES:setup.py` |\n| reference data | `RepeatMasker` | named only | results, data availability (4 mention(s)) |\n| input file | `sample.bam` | **absent** | `mcgilldinglab/MATES:example/realignUnmapped.sh` |\n| input file | `input.bam` | you must supply it | `mcgilldinglab/MATES:common_errors.md` |\n| input file | `sample_name_R1_001.fastq.gz` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `sample_name_R3_001.fastq.gz` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `sample_name_R2_001.fastq.gz` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `sample/sample_1.fastq.gz` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `sample/sample_2.fastq.gz` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `Drosophila_TE.csv` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `dm6.ensGene.gtf` | you must supply it | `mcgilldinglab/MATES:example/README.md` |\n| input file | `long_read_sam/sample.sam` | you must supply it | `mcgilldinglab/MATES:tutorial/Tut_LongRead.md` |\n| input file | `long_read_bam/sample.bam` | you must supply it | `mcgilldinglab/MATES:tutorial/Tut_LongRead.md` |\n\n## What was found\n\n29 resource identifier(s) across 22 segment(s), by the role each was assigned:\n\n| role | stated | inferred |\n|---|---:|---:|\n| external data | 8 | 2 |\n| publisher boilerplate | 3 | 6 |\n| software dependency | 0 | 3 |\n| unclassified | 0 | 2 |\n| analysis code | 2 | 0 |\n| reference resource | 0 | 2 |\n| cited literature | 1 | 0 |\n\nIn the code: 86 file(s) across 1 repository(ies), 25 runnable command(s), 30 flag(s) carrying a concrete value.\n\n## Whether the data is actually there\n\n- 8 present \u00b7 0 not in the archive \u00b7 0 controlled access \u00b7 0 not checked\n\n### Confirmed present\n\nThe archive holds a record under each of these. That the record is the one the\npaper meant is a separate question this cannot settle -- a mistyped accession\noften resolves to a real dataset belonging to someone else.\n\n- `GSM5145863` \u2014 MNB_2\n- `GSE11495` \u2014 Regulation of granulosa and theca cell transcriptomes during ovarian antral follicle development.\n- `GSE114952` \u2014 Single-Cell RNA-Seq Reveals Dynamic Early Embryonic-like Programs during Chemical Reprogramming\n- `GSE156991` \u2014 Single-cell RNA-seq analysis of Arabidopsis hypocotyl callus\n- `GSE158450` \u2014 Cell-type, single-cell, and spatial signatures of brain-region specific splicing in postnatal\u2026\n- `GSE168553` \u2014 A comprehensive temporal patterning gene network in Drosophila medulla neuroblasts revealed by single-cell RNA\u2026\n- `GSE212945` \u2014 High throughput single cell long-read sequencing analyses of same-cell genotypes and phenotypes in human\u2026\n- `GSE84465` \u2014 Single-Cell RNAseq analysis of diffuse neoplastic infiltrating cells at the migrating front of human\u2026\n\n## What the paper put outside the paper\n\n**No manifest.** This input does not carry a list of the files the paper\npublished, so which supplements exist could not be established. That is a limit\nof the input, not a paper that published none.\n\n### Method detail the paper defers to a supplement (4)\n\nThe Methods section itself points at these. Whatever they contain is part of the\nmethod and is **not** covered by anything above: no supplement was read.\n\n- **Supplementary Figure 19** \u2014 cited 6 times from the Methods section\n- **Supplementary Figure 15** \u2014 cited 3 times from the Methods section\n- **Supplementary Figure 20** \u2014 cited 2 times from the Methods section\n- **Supplementary Note 1** \u2014 cited 1 time from the Methods section\n\n### Also referenced, outside the Methods (17)\n\n- Supplementary Figure 1 (x6), Supplementary Figure 2 (x6), Supplementary Figure 6 (x5), Supplementary Figure 10 (x4), Supplementary Figure 7 (x4), Supplementary Figure 9 (x4), Supplementary Figure 5 (x3), Supplementary Figure 14 (x2), Supplementary Figure 8 (x2), Supplementary Data 1 (x1), Supplementary Data 2 (x1), Supplementary Figure 12 (x1), Supplementary Figure 13 (x1), Supplementary Figure 16 (x1)\n\n## What the figures say\n\nA vision model read each figure. Unlike a text match, a figure reading cannot\nverify itself, so every value is labelled by whether the paper's own text says\nthe same thing -- and only the corroborated ones affect any score.\n\n- 7 figure(s) read, 42 of 61 claims confirmed by the text (69% agreement)\n\n- 10 value(s) were read correctly but filed under the wrong kind of thing, and are excluded from the counts above and from every score\n\n### Where a figure and the text disagree (0)\n\n- None: no figure value contradicts the text.\n\n### Confirmed by the paper's own text\n\n- **pipeline steps** (20): Reads, Alignment, AutoEncoder, Multi-Layer Perceptron, Clustering, Marker TE, Marker Gene, Visualization, Leiden clustering, Reprogramming stages, Gene clustering, Read alignment \u2026\n- **tools** (12): MATES, UMAP, Dot Plot, Leiden, Gene, Peak, scRNA, scATAC, ARI, NMI, scTE, SoloTE\n\n### Visible only in a figure \u2014 reported, never scored\n\nThe text does not confirm these. Each may be perfectly real; this is also\nwhere a vision model's errors concentrate, so none of them moved a score.\n\n- **pipeline steps** (14): TE Coverage Vector Construction, BigWig File Generation, TE clustering, Cell_Type, MATES_TE_Locus, Cell Type Identification, TE Marker Identification, Locus Level TE Quantification, TE_expression, chromatin_accessibility, Short Read Expression, Long Read Expression \u2026\n- **tools** (5): Dot_plot, Cluster_Assessment, Bar Chart, TE_expression, chromatin_accessibility\n\n### Read correctly, filed wrongly \u2014 excluded from every score\n\nThe value is in the paper; the kind of thing the model called it is not what\nit is. A gene name offered as a database accession would otherwise enter the\naudit as a dataset nobody deposited.\n\n- **not accessions** (10): chr13|89384655|89385083, chr2|164523433|164523819, chr4|139943623|139943728|MamRep434, chr2|138897257|138897398|MamRep434, chr2|28397556|28397682|MamRep434, chr19|40434224|40434373|MamRep434, chr4|6226796|6227248|RLTR44B, chr2|164523433|164523819|RLTR44B, chr13|89384655|89385083|RLTR44B, chr9|23668399|23668817|RLTR44B\n\n### Tool names the software vocabulary does not know (10)\n\nNamed in a figure, confirmed in the text, and absent from the curated list the\nchecklist matches against -- so the checklist cannot see them at all. Rarest\nfirst, since a specific tool is named a handful of times and a generic word the\nmodel mistook for one is everywhere. Candidates for a human to add, not\nadditions: deciding a capitalised word is a tool and not a plot type is a\njudgement this audit does not make.\n\n- `Dot Plot` \u2014 6 mention(s) in the text\n- `Leiden` \u2014 17 mention(s) in the text\n- `UMAP` \u2014 21 mention(s) in the text\n- `NMI` \u2014 23 mention(s) in the text\n- `Peak` \u2014 25 mention(s) in the text\n- `scATAC` \u2014 37 mention(s) in the text\n- `scRNA` \u2014 48 mention(s) in the text\n- `ARI` \u2014 134 mention(s) in the text\n- `Gene` \u2014 216 mention(s) in the text\n- `MATES` \u2014 269 mention(s) in the text\n\n## Can each result be traced to what made it\n\n58 nodes, 56 edges. Each of the paper's\nfigures and each runnable command in the repository was walked outward to\nwhatever it needs.\n\n- **0 satisfied** -- every input on every path is present.\n- **1 broken** -- an input is missing, degraded, or read from the wrong path.\n- **0 unverified** -- the input was located but could not be checked here.\n- **29 unmapped** -- the walk ran out of edges first.\n\nThe weakest link decides. A result counts as satisfied only when every path\nfrom it lands on data that was actually checked.\n\nBroken, with the chain that reaches the break:\n\n- `realignUnmapped.sh -> sample.bam`\n  sample.bam is named but not present in the repository.\n\n7 results could not be traced at all --\neither no script in the repository is named for it, or the script was found\nand names no data. This is a gap in the evidence rather than a charge against\nthe paper: a figure generated by a pipeline step, or by a notebook named for\nwhat it computes, leaves no trail this tool can follow.\n\n- **Figure 1** -- no edge leaves result 'Figure 1', so what it needs is undetermined.\n- **Figure 2** -- no edge leaves result 'Figure 2', so what it needs is undetermined.\n- **Figure 3** -- no edge leaves result 'Figure 3', so what it needs is undetermined.\n- **Figure 4** -- no edge leaves result 'Figure 4', so what it needs is undetermined.\n- **Figure 5** -- no edge leaves result 'Figure 5', so what it needs is undetermined.\n- **Figure 6** -- no edge leaves result 'Figure 6', so what it needs is undetermined.\n- **Figure 7** -- no edge leaves result 'Figure 7', so what it needs is undetermined.\n\n## What is missing\n\n18 tool(s) the paper declares and does not pin down:\n\n| tool | kind | how it is named | where |\n|---|---|---|---|\n| `Python` | language | named only | code availability, references (3 mention(s)) |\n| `Polyester` | library | named only | methods, references (3 mention(s)) |\n| `pysam` | library | named only | methods, references (4 mention(s)) |\n| `Scanpy` | library | named only | methods, references (2 mention(s)) |\n| `Seurat` | library | named only | methods (1 mention(s)) |\n| `Signac` | library | named only | data availability (2 mention(s)) |\n| `RepeatMasker` | reference | named only | results, data availability (4 mention(s)) |\n| `bedtools` | tool | named only | methods, references (2 mention(s)) |\n| `Cell Ranger` | tool | named only | methods (3 mention(s)) |\n| `IGV` | tool | named only | results, discussion, methods, references (5 mention(s)) |\n| `samtools` | tool | named only | methods, references (2 mention(s)) |\n| `scTE` | tool | named only | front matter, results, discussion, methods, references (60 mention(s)) |\n| `SoloTE` | tool | named only | front matter, results, discussion, methods, references (59 mention(s)) |\n| `SQuIRE` | tool | named only | front matter, references (2 mention(s)) |\n| `STAR` | tool | named only | methods, references (7 mention(s)) |\n| `STARsolo` | tool | named only | methods, references (6 mention(s)) |\n| `Telescope` | tool | named only | front matter, results, methods, references (8 mention(s)) |\n| `TEtranscripts` | tool | named only | front matter, results, methods, references (8 mention(s)) |\n\n1 step(s) the code performs and the paper never names:\n\n- `minimap2` \u2014 mcgilldinglab/MATES:tutorial/Tut_LongRead.md: The raw fastq files are aligned using minimap2 or pipeline of your choose.\n\n## What could not be determined\n\nNot findings. Each of these is something this audit was unable to settle, listed so\nit cannot be mistaken for an absence in the paper.\n\n- **data availability**: 2 resource(s) in an availability statement could not be resolved to a role: GSM4800803, GSM4800807\n- **code availability**: no file is named for a figure, so whether the repository covers each published figure could not be determined\n- **parameters configuration**: 30 flag(s) carry concrete values in repository commands (e.g. --species Human/Mouse), but nothing identifies them as the configuration behind the published results\n- **method completeness**: whether the description covers every preprocessing choice needs a model of what the method requires, which this pipeline does not have\n- **method completeness**: the Methods section defers to 4 supplementary item(s) (Supplementary Figure 19, Supplementary Figure 15, Supplementary Figure 20, Supplementary Note 1) whose contents were not read, so the score above covers the article body only\n- **execution instructions**: 12 input(s) in the documented commands are placeholders the user must supply: input.bam, sample_name_R1_001.fastq.gz, sample_name_R3_001.fastq.gz, sample_name_R2_001.fastq.gz\n- **result traceability**: figures may be generated by a pipeline step whose name says what it computes rather than which figure it fills, which this cannot tell apart from no figure code at all\n- 15 identifier(s) appear only in figures and are NOT confirmed by the document text: tools_named:Dot_plot, tools_named:Cluster_Assessment, accessions_visible:chr13|89384655|89385083, accessions_visible:chr2|164523433|164523819, accessions_visible:chr4|139943623|139943728|MamRep434, accessions_visible:chr2|138897257|138897398|MamRep434 ...\n- 10 value(s) reported as accessions are not accession-shaped and were not counted as datasets: accessions_visible:chr13|89384655|89385083, accessions_visible:chr2|164523433|164523819, accessions_visible:chr4|139943623|139943728|MamRep434, accessions_visible:chr2|138897257|138897398|MamRep434 ...\n- 10 tool name(s) read off a figure and confirmed in the text are absent from the software vocabulary, so the checklist cannot see them; rarest first, with text mentions: Dot Plot (6), Leiden (17), UMAP (21), NMI (23), Peak (25)\n- 1 repository(ies) were read from the local cache, at the commit recorded in repo.json rather than the current one. Delete the cache directory to refresh.\n- a pdf input carries no supplement manifest, so which files the paper published could not be listed. This is a limit of the input, NOT a paper that published none.\n- the Methods section defers to 4 supplementary item(s), 4 of which were not supplied (Supplementary Figure 19, Supplementary Figure 15, Supplementary Figure 20, Supplementary Note 1); the detail they carry was not assessed either way.\n\n## How this was read\n\n- **Paper**: `data/papers/mates.pdf`, sha256 `fddce4be279b2bfd`, read by `pdf_text`\n- **Code**: `mcgilldinglab/MATES` at `87c1218603` (committed 2025-12-11, read 2026-10-26)\n- **Generated** 2026-11-23T22:03:49+00:00\n\nThe repository is read at the commit above, which is not necessarily its state when\nthe paper was published.\n"}}, "pdf": "mates-reprolens.pdf", "install": "https://github.com/Prakyatp/ReproLens#quickstart", "note": "It is the audit of MATES (Wang, Zheng, Zhang et al., Nature Communications 15, 2024, doi:10.1038/s41467-024-53114-7). Figures are reproduced unmodified from the article under CC BY-NC-ND 4.0."};</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  };
+  const icon = (name, cls = 'i') => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg'); s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true');
+    const u = document.createElementNS(ns, 'use'); u.setAttribute('href', '#i-' + name); s.append(u); return s;
+  };
+  const pct = (v) => (v === null || v === undefined ? '—' : Math.round(v * 100) + '%');
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const size = (b) => b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1024 / 1024).toFixed(1) + ' MB';
+
+  // ---------------- state ----------------
+  let paperFile = null;
+  let suppFiles = [];
+  let job = null;
+  let source = null;
+  let timer = null;
+  let startedAt = 0;
+  let reportMarkdown = '';
+
+  // ---------------- views ----------------
+  // A static copy of this page (the online example) carries one finished
+  // audit in window.REPROLENS_EXAMPLE and has no server behind it.
+  const EXAMPLE = window.REPROLENS_EXAMPLE || null;
+  const views = ['landing', 'running', 'result'];
+  function show(name) {
+    for (const v of views) $(v).hidden = v !== name;
+    window.scrollTo({ top: 0 });
+  }
+
+  // ---------------- status chips ----------------
+  async function loadStatus() {
+    try {
+      const r = await fetch('/api/status');
+      const s = await r.json();
+      const chips = $('status-chips');
+      chips.replaceChildren();
+      const vision = el('span', 'chip ' + (s.vision.ready ? 'ok' : 'bad'),
+        s.vision.ready ? `Figures: ${s.vision.model || s.vision.backend}` : `Figures: ${s.vision.backend} not available`);
+      if (!s.vision.ready) vision.title = s.vision.reason;
+      chips.append(vision);
+      chips.append(el('span', 'chip ' + (s.ocr ? 'ok' : 'warn'), s.ocr ? 'OCR ready' : 'OCR missing (tesseract)'));
+      if (s.reduced && s.reduced.length) chips.append(el('span', 'chip warn', 'Reduced run: ' + s.reduced.join(' ')));
+      const notice = $('landing-notice');
+      if (!s.vision.ready) {
+        notice.hidden = false; notice.className = 'notice';
+        notice.replaceChildren();
+        notice.append('Figures will not be read on this run: ', el('code', '', s.vision.reason),
+          '. The audit still runs, and the result will say the figure channel did not run.');
+      } else { notice.hidden = true; }
+    } catch (e) { /* the page still works without the status */ }
+  }
+
+  // ---------------- landing ----------------
+  const drop = $('drop'), paperInput = $('paper-input'), suppInput = $('supp-input');
+  drop.addEventListener('click', () => paperInput.click());
+  drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); paperInput.click(); } });
+  paperInput.addEventListener('change', () => { if (paperInput.files[0]) setPaper(paperInput.files[0]); });
+  $('supp-add').addEventListener('click', () => suppInput.click());
+  suppInput.addEventListener('change', () => { addSupplements([...suppInput.files]); suppInput.value = ''; });
+
+  for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
+  for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); });
+  drop.addEventListener('drop', (e) => {
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    // The first paper-shaped file is the paper; everything else rides along as a supplement.
+    const isPaper = (f) => /\.(pdf|xml|nxml)$/i.test(f.name);
+    const paper = paperFile ? null : files.find(isPaper);
+    if (paper) setPaper(paper);
+    addSupplements(files.filter((f) => f !== paper));
+  });
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => e.preventDefault());
+
+  function setPaper(file) {
+    paperFile = file;
+    const name = $('paper-name');
+    name.hidden = false;
+    name.replaceChildren(el('span', '', file.name), el('span', 'size', size(file.size)));
+    drop.classList.add('has-file');
+    drop.querySelector('.big').textContent = 'Ready to audit';
+    drop.querySelector('.small').textContent = 'Click to choose a different paper';
+    $('run').disabled = false;
+  }
+  function addSupplements(files) {
+    for (const f of files) if (!suppFiles.some((s) => s.name === f.name && s.size === f.size)) suppFiles.push(f);
+    renderSupplements();
+  }
+  function renderSupplements() {
+    const list = $('supp-list');
+    list.replaceChildren();
+    suppFiles.forEach((f, i) => {
+      const li = el('li');
+      li.append(el('code', '', f.name));
+      const rm = el('button', '', '×'); rm.type = 'button'; rm.title = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + f.name);
+      rm.addEventListener('click', () => { suppFiles.splice(i, 1); renderSupplements(); });
+      li.append(rm); list.append(li);
+    });
+  }
+
+  $('run').addEventListener('click', start);
+  $('another').addEventListener('click', reset);
+  $('download').addEventListener('click', () => {
+    if (!job) return;
+    const a = el('a'); a.href = EXAMPLE ? EXAMPLE.pdf : `/api/audits/${job.id}/report.pdf`; a.download = '';
+    document.body.append(a); a.click(); a.remove();
+  });
+  $('cancel').addEventListener('click', async () => { if (job) await fetch(`/api/audits/${job.id}`, { method: 'DELETE' }); reset(); });
+
+  async function reset() {
+    if (source) { source.close(); source = null; }
+    if (timer) { clearInterval(timer); timer = null; }
+    if (job) { try { await fetch(`/api/audits/${job.id}`, { method: 'DELETE' }); } catch (e) {} }
+    job = null; paperFile = null; suppFiles = []; reportMarkdown = '';
+    $('paper-name').hidden = true; $('run').disabled = true; paperInput.value = '';
+    drop.classList.remove('has-file');
+    drop.querySelector('.big').textContent = 'Drop a paper here';
+    drop.querySelector('.small').textContent = 'PDF or JATS XML, or click to choose';
+    renderSupplements();
+    show('landing');
+  }
+
+  // ---------------- running ----------------
+  const STAGES = [
+    ['text', 'Reading the text', 'text layer first, OCR for pages without one'],
+    ['supplements', 'Reading supplementary files', 'each one through the same readers'],
+    ['figures', 'Reading the figures', 'with the vision model — the slow part'],
+    ['repository', 'Cloning the repositories the paper points at', 'parsed, never executed'],
+    ['archives', 'Asking the archives whether each dataset is there', 'GEO, SRA, ENA, BioProject'],
+    ['tables', 'Reading the tables', ''],
+    ['scoring', 'Scoring', 'floor and ceiling per criterion'],
+  ];
+  const READERS = { pdf_text: 'text layer', jats_xml: 'JATS XML', ocr: 'OCR', none: 'nothing read' };
+  const stageEls = {};
+  function buildStages(withSupplements) {
+    const ul = $('stages'); ul.replaceChildren();
+    for (const k in stageEls) delete stageEls[k];
+    for (const [key, name, sub] of STAGES) {
+      if (key === 'supplements' && !withSupplements) continue;
+      const li = el('li', 'stage'); li.dataset.stage = key;
+      li.append(el('span', 'dot'), el('span', 'name', name), el('span', 'detail', ''));
+      if (sub) li.append(el('span', 'sub', sub));
+      const bar = el('div', 'progress'); bar.hidden = true; bar.append(el('span')); li.append(bar);
+      ul.append(li); stageEls[key] = li;
+    }
+    updateOverall();
+  }
+  function updateOverall() {
+    const all = Object.values(stageEls);
+    const done = all.filter((li) => li.classList.contains('done')).length;
+    const active = all.some((li) => li.classList.contains('active')) ? 0.5 : 0;
+    $('overall').style.width = (all.length ? (done + active) / all.length * 100 : 0) + '%';
+  }
+  function onProgress(e) {
+    const li = stageEls[e.stage];
+    if (e.stage === 'done') return;
+    if (!li) return;
+    const detail = li.querySelector('.detail'), bar = li.querySelector('.progress');
+    if (e.status === 'start') { li.classList.add('active'); }
+    if (e.status === 'figure') {
+      bar.hidden = false; bar.firstChild.style.width = Math.round((e.i - 1) / e.n * 100) + '%';
+      detail.textContent = `figure ${e.i} of ${e.n}`;
+    }
+    if (e.status === 'done') {
+      li.classList.remove('active'); li.classList.add('done');
+      bar.hidden = true;
+      const d = [];
+      if (e.pages !== undefined) d.push(`${plural(e.pages, 'page')} · ${READERS[e.backend] || e.backend}`);
+      if (e.received !== undefined) d.push(`${e.readable} of ${e.received} read`);
+      if (e.extracted !== undefined) d.push(`${e.read} of ${e.extracted} read`);
+      if (e.repositories !== undefined) d.push(plural(e.repositories, 'repository'));
+      if (e.tables !== undefined) d.push(plural(e.tables, 'table'));
+      if (e.score !== undefined) d.push(e.score === null ? 'not scored' : `${pct(e.score)} at ${pct(e.coverage)} coverage`);
+      detail.textContent = d.join(' · ');
+    }
+    updateOverall();
+  }
+  function clock(s) { return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; }
+
+  async function start() {
+    if (!paperFile) return;
+    const form = new FormData();
+    form.append('paper', paperFile, paperFile.name);
+    for (const f of suppFiles) form.append('supplements', f, f.name);
+    $('run').disabled = true;
+    try {
+      const r = await fetch('/api/audits', { method: 'POST', body: form });
+      if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+      job = await r.json();
+    } catch (err) {
+      const n = $('landing-notice'); n.hidden = false; n.className = 'notice bad'; n.textContent = 'Could not start the audit: ' + err.message;
+      $('run').disabled = false; return;
+    }
+    $('running-title').textContent = job.name;
+    $('running-sub').textContent = job.supplements.length ? `with ${plural(job.supplements.length, 'supplementary file')}` : '';
+    $('log').textContent = ''; $('running-notice').hidden = true;
+    buildStages(job.supplements.length > 0);
+    show('running');
+    startedAt = Date.now();
+    $('elapsed').textContent = '0s';
+    timer = setInterval(() => { $('elapsed').textContent = clock(Math.round((Date.now() - startedAt) / 1000)); }, 1000);
+
+    source = new EventSource(`/api/audits/${job.id}/events`);
+    source.addEventListener('progress', (ev) => onProgress(JSON.parse(ev.data)));
+    source.addEventListener('end', async (ev) => {
+      source.close(); source = null; clearInterval(timer); timer = null;
+      const end = JSON.parse(ev.data);
+      if (end.status !== 'done') {
+        const n = $('running-notice'); n.hidden = false; n.className = 'notice bad';
+        n.replaceChildren(el('b', '', 'The audit failed. '), el('pre', '', end.error || 'no detail'));
+        return;
+      }
+      const r = await fetch(`/api/audits/${job.id}`);
+      const body = await r.json();
+      $('log').textContent = (body.log || []).join('\n');
+      renderResult(body);
+      show('result');
+    });
+    source.onerror = () => {
+      const n = $('running-notice'); n.hidden = false; n.className = 'notice bad';
+      n.textContent = 'Lost the connection to the server. The audit may still be running; reload to try again.';
+    };
+  }
+
+  // ---------------- result ----------------
+  const CHANNEL_ICONS = { text: 'text', ocr: 'scan', figures: 'figure', tables: 'table', supplements: 'supp', repository: 'repo', archives: 'archive' };
+  function renderResult(body) {
+    const v = body.view, h = v.headline;
+    reportMarkdown = v.report_markdown || '';
+    $('download').hidden = !reportMarkdown;
+    $('r-name').textContent = body.name;
+    $('r-sub').textContent = [
+      body.supplements.length ? `with ${plural(body.supplements.length, 'supplementary file')}` : '',
+      `rubric ${h.rubric_version}`, v.generated_at ? `audited ${v.generated_at.replace('T', ' ').slice(0, 16)}` : '',
+    ].filter(Boolean).join(' · ');
+
+    // Score, never without its coverage.
+    const scoreEl = $('score'), card = $('score-card');
+    scoreEl.className = 'score-num'; card.className = 'card score-card';
+    if (h.score === null || h.score === undefined) {
+      scoreEl.classList.add('withheld'); card.classList.add('withheld'); scoreEl.textContent = 'Not scored';
+      $('score-what').textContent = `Only ${pct(h.coverage)} of the rubric could be settled either way.`;
+      $('score-how').textContent = `Below the ${pct(h.min_coverage)} this tool requires before it publishes a single figure. A percentage drawn from this little evidence would describe the audit, not the paper. The panels below still hold everything that was established.`;
+    } else {
+      const tone = h.score >= 0.75 ? '' : h.score >= 0.5 ? 'warn' : 'bad';
+      if (tone) { scoreEl.classList.add(tone); card.classList.add(tone); }
+      scoreEl.textContent = pct(h.score);
+      $('score-what').textContent = 'of what could be checked is documented';
+      $('score-how').textContent = `${h.floor} of ${h.determined_points} settled points. The audit settled ${pct(h.coverage)} of the rubric; the lower the coverage, the more this number is an estimate.`;
+    }
+    drawRing(h.coverage);
+    drawBand($('band'), h.floor, h.ceiling, h.assessed_points, true);
+    $('band-note').textContent = `${h.floor} points the paper documents outright; the hatched ${h.ceiling - h.floor} this audit could not settle are excluded from the percentage rather than counted against the paper. Scored out of ${h.assessed_points}.`;
+
+    const sev = $('sev'); sev.replaceChildren();
+    for (const [key, one, many] of [['hard_blocker', 'hard blocker', 'hard blockers'], ['major', 'major problem', 'major problems'], ['minor', 'minor problem', 'minor problems']]) {
+      const n = h.severity[key], items = (h.severity_items || h.severity)[key];
+      const d = el('div', (key === 'hard_blocker' ? 'hard' : key) + (n === 0 ? ' zero' : ''));
+      d.append(el('div', 'n', n), el('div', 'l', n === 1 ? one : many));
+      if (items !== n) d.append(el('div', 'items-n', `across ${plural(items, 'item')}`));
+      sev.append(d);
+    }
+    const ch = $('channels'); ch.replaceChildren();
+    for (const c of v.channels) {
+      const li = el('li', c.ran ? 'ok' : 'no');
+      const st = el('span', 'st'); st.append(icon(c.ran ? 'check' : 'minus', ''));
+      const ic = el('span', 'ic'); ic.append(icon(CHANNEL_ICONS[c.name] || 'doc'));
+      li.append(ic, el('span', '', c.text), st);
+      li.title = c.ran ? 'This channel ran' : 'This channel did not run';
+      ch.append(li);
+    }
+
+    const wb = $('warn-box'), wl = $('warn-list'); wl.replaceChildren();
+    wb.querySelector('summary').textContent = `What this audit could not do (${v.warnings.length})`;
+    for (const w of v.warnings) wl.append(el('li', '', w));
+    wb.hidden = v.warnings.length === 0;
+
+    // Tabs.
+    const tabs = [
+      ['missing', `Not available`, v.missing.count, (panel) => renderers.renderMissing(v.missing, panel)],
+      ['present', `Present`, v.present.count, (panel) => renderers.renderPresent(v.present, panel)],
+      ['criteria', `Score detail`, null, (panel) => renderers.renderCriteria(v.criteria, panel)],
+      ['figures', `Figures`, v.figures.length, (panel) => renderers.renderFigures(v.figures, panel, body.id)],
+      ['supplements', `Supplements`, null, (panel) => renderers.renderSupplementsPanel(v.supplements, panel)],
+      ['report', `Full report`, null, (panel) => renderers.renderReport(v.report_markdown, panel)],
+    ];
+    const bar = $('tabs'), panels = $('panels');
+    bar.replaceChildren(); panels.replaceChildren();
+    const buttons = [];
+    tabs.forEach(([key, label, n, render], i) => {
+      const b = el('button', 'tab', label); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'tab-' + key;
+      if (n !== null) b.append(el('span', 'n', `(${n})`));
+      const panel = el('div'); panel.id = 'panel-' + key; panel.setAttribute('role', 'tabpanel'); panel.hidden = i !== 0;
+      b.addEventListener('click', () => {
+        buttons.forEach((x) => x.setAttribute('aria-selected', 'false'));
+        b.setAttribute('aria-selected', 'true');
+        for (const p of panels.children) p.hidden = p !== panel;
+        const top = $('tabs').getBoundingClientRect().top;
+        if (top < 60) window.scrollBy({ top: top - 76 });
+      });
+      b.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+      bar.append(b); panels.append(panel); buttons.push(b);
+      render(panel);
+    });
+  }
+
+  function drawRing(coverage) {
+    const svg = $('ring'); svg.replaceChildren();
+    const r = 38, c = 2 * Math.PI * r;
+    const mk = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+    svg.append(mk('circle', { cx: 46, cy: 46, r, fill: 'none', stroke: 'var(--line-2)', 'stroke-width': 7 }));
+    svg.append(mk('circle', { cx: 46, cy: 46, r, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 7, 'stroke-linecap': 'round',
+      'stroke-dasharray': `${c * Math.max(0, Math.min(1, coverage))} ${c}`, transform: 'rotate(-90 46 46)' }));
+    const t = mk('text', { x: 46, y: 45, 'text-anchor': 'middle' }); t.textContent = pct(coverage); svg.append(t);
+    const l = mk('text', { x: 46, y: 58, 'text-anchor': 'middle', class: 'lbl' }); l.textContent = 'COVERAGE'; svg.append(l);
+  }
+  function drawBand(host, floor, ceiling, total, label) {
+    host.replaceChildren();
+    const f = el('span', 'floor'); f.style.width = (total ? floor / total * 100 : 0) + '%';
+    const g = el('span', 'gap'); g.style.left = (total ? floor / total * 100 : 0) + '%'; g.style.width = (total ? (ceiling - floor) / total * 100 : 0) + '%';
+    host.append(f, g);
+    if (label) host.append(el('span', 'lbl', `${floor}–${ceiling} of ${total}`));
+  }
+
+  // ----- items -----
+  function itemCard(it, cls) {
+    const card = el('div', 'item ' + (cls || ''));
+    const t = el('div', 't');
+    t.append(el('code', '', it.title));
+    if (it.status_text) t.append(el('span', 'pill ' + (it.status === 'restricted' ? 'warn' : 'bad'), it.status_text));
+    if (it.kind_text) t.append(el('span', 'k', it.kind_text));
+    card.append(t);
+    if (it.note) card.append(el('div', 'note', it.note));
+    if (it.paper_link) {
+      const l = el('div', 'link-line'); const a = el('a', '', it.paper_link); a.href = it.paper_link; a.target = '_blank'; a.rel = 'noopener';
+      l.append(icon('link'), a, el('span', 'how', '— ' + it.paper_link_how)); card.append(l);
+    } else if (it.mentions && it.mentions.length) {
+      const l = el('div', 'link-line'); const s = el('span'); s.append(el('b', '', 'The paper gives no link for this'), ', only the identifier.'); l.append(icon('unlink'), s); card.append(l);
+    }
+    if (it.lookup) {
+      const l = el('div', 'link-line lookup'); const a = el('a', '', 'look it up'); a.href = it.lookup; a.target = '_blank'; a.rel = 'noopener';
+      l.append(icon('search'), a, el('span', '', '— built from the identifier, not a link the paper gave')); card.append(l);
+    }
+    if (it.mentions && it.mentions.length) {
+      const m = el('div', 'mentions');
+      for (const x of it.mentions) { const d = el('div', 'mention'); d.append(el('b', '', x.where), el('q', '', x.quote)); m.append(d); }
+      card.append(m);
+    } else if (it.quote) {
+      const m = el('div', 'mentions'); const d = el('div', 'mention'); d.append(el('q', '', it.quote)); m.append(d); card.append(m);
+    }
+    return card;
+  }
+  // A folding section: the summary carries the heading and its count, and
+  // section(...).body is where its contents go.
+  function section(title, n, cls) {
+    const d = el('details', 'group'); const s = el('summary');
+    const h = el('h3'); h.append(title, el('span', 'n', n));
+    s.append(icon('chev', 'chev'), el('span', 'sdot ' + (cls || '')), h);
+    const body = el('div', 'group-body'); d.append(s, body); d.body = body;
+    return d;
+  }
+  function group(panel, title, n, nodes, cls) {
+    if (!nodes.length) return;
+    const g = section(title, `(${n})`, cls);
+    const list = el('div', 'items'); nodes.forEach((x) => list.append(x)); g.body.append(list); panel.append(g);
+  }
+  // The panel's note, with one button that opens or closes every section in it.
+  function intro(panel, text) {
+    const bar = el('div', 'panel-tools'); bar.append(el('p', 'panel-note', text));
+    const btn = el('button', 'btn ghost small', 'Expand all'); btn.type = 'button';
+    btn.addEventListener('click', () => {
+      const all = [...panel.querySelectorAll('details.group, details.kind')];
+      const open = !all.every((d) => d.open);
+      all.forEach((d) => { d.open = open; });
+    });
+    panel.addEventListener('toggle', () => {
+      const all = [...panel.querySelectorAll('details.group, details.kind')];
+      btn.textContent = all.length && all.every((d) => d.open) ? 'Collapse all' : 'Expand all';
+      btn.hidden = !all.length;
+    }, true);
+    bar.append(btn); panel.append(bar);
+    queueMicrotask(() => { btn.hidden = !panel.querySelector('details.group, details.kind'); });
+  }
+
+  // The real renderers (the tab builder calls render(panel) after clearing it).
+  const renderers = {
+    renderMissing(m, panel) {
+      intro(panel, 'Everything a reproduction needs that this paper does not supply — each with the link the paper gave, where it gave one, and the place in the paper that named it. Open a heading to see its items.');
+      if (m.datasets_not_looked_up) {
+        const n = el('div', 'notice'); n.append(el('b', '', 'Datasets were not looked up on this run'), ', so nothing below says whether a dataset actually exists. ' + m.resolution_notes.join(' ')); panel.append(n);
+      }
+      group(panel, 'Datasets that are not there', m.datasets.length, m.datasets.map((d) => itemCard(d, 'absent')), 'absent');
+      for (const g of m.issues) {
+        // One heading per problem, its items beneath it: the counts above are
+        // problems, so the list is laid out the same way.
+        const word = g.label.replace(/ issue$/, ' problem');
+        const wrap = section(word.charAt(0).toUpperCase() + word.slice(1) + (g.problems === 1 ? '' : 's'), `${g.problems} · ${plural(g.items.length, 'item')}`, g.severity);
+        const byKind = new Map();
+        for (const it of g.items) { if (!byKind.has(it.note)) byKind.set(it.note, []); byKind.get(it.note).push(it); }
+        // The severity stays open; each kind of problem under it folds, so
+        // "software version missing" is one click rather than a scroll.
+        wrap.open = true;
+        for (const [kind, items] of byKind) {
+          const k = el('details', 'kind'); const s = el('summary');
+          s.append(icon('chev', 'chev'), el('span', 'kind-name', kind.charAt(0).toUpperCase() + kind.slice(1)), el('span', 'count', plural(items.length, 'item')));
+          s.append(el('span', 'n', items.map((x) => x.title).join(', ')));
+          const list = el('div', 'items'); items.forEach((it) => list.append(itemCard({ ...it, note: '' }, g.severity)));
+          k.append(s, list); wrap.body.append(k);
+        }
+        panel.append(wrap);
+      }
+      if (!m.datasets.length && !m.issues.length) panel.append(el('div', 'good', 'Nothing was flagged. That is a finding about the paper, not a default — see Score detail for what was checked.'));
+    },
+    renderPresent(p, panel) {
+      intro(panel, 'What the paper does supply, with the link it gave and where it said so. Open a heading to see its items.');
+      group(panel, 'Datasets confirmed in the archive', p.datasets.length, p.datasets.map((d) => itemCard(d, 'ok')), 'ok');
+      group(panel, 'Code repositories the paper points at', p.repositories.length, p.repositories.map((d) => itemCard(d, 'ok')), 'ok');
+      group(panel, 'Archived data and artifacts', p.archives.length, p.archives.map((d) => itemCard(d, 'ok')), 'ok');
+      if (p.pinned_software.length) {
+        const g = section('Software pinned to a version', `(${p.pinned_software.length})`, 'ok');
+        g.body.append(table(['Name', 'Version', 'Kind', 'Where', 'Evidence'], p.pinned_software.map((s) => [code(s.name), code(s.version), s.kind, s.where, s.evidence]))); panel.append(g);
+      }
+      if (p.settings.length) {
+        const g = section('Parameter values the paper states', `(${p.settings.length})`, 'ok');
+        g.body.append(table(['Parameter', 'Value', 'Evidence'], p.settings.map((s) => [s.name, code(s.value), s.evidence]))); panel.append(g);
+      }
+      if (!p.count) panel.append(el('div', 'empty', 'Nothing in this list. See "What this audit could not do" above before reading that as a verdict.'));
+    },
+    renderCriteria(rows, panel) {
+      panel.append(el('p', 'panel-note', 'Each criterion is a band: the solid part is what the paper documents, the hatched part what this audit could not settle. The percentage above divides by the settled points only.'));
+      const list = el('div', 'crit-list');
+      for (const c of rows) {
+        const d = el('div', 'crit');
+        const left = el('div'); left.append(el('div', 'name', c.label));
+        if (!c.assessed) { left.append(el('div', 'pts', `not assessed · ${c.weight} points`)); }
+        else {
+          left.append(el('div', 'pts', `${c.floor}${c.floor === c.ceiling ? '' : '–' + c.ceiling} of ${c.weight} · ${c.settled} settled`));
+          const b = el('div', 'band'); drawBand(b, c.floor, c.ceiling, c.weight, false); left.append(b);
+        }
+        const right = el('div');
+        if (!c.assessed) right.append(el('div', 'not', c.reason));
+        else {
+          if (c.basis.length) { const ul = el('ul'); c.basis.forEach((x) => ul.append(el('li', '', x))); right.append(ul); }
+          if (c.undetermined.length) { const ul = el('ul', 'und'); c.undetermined.forEach((x) => ul.append(el('li', '', 'could not settle: ' + x))); right.append(ul); }
+        }
+        d.append(left, right); list.append(d);
+      }
+      panel.append(list);
+    },
+    renderFigures(figs, panel, jobId) {
+      if (!figs.length) { panel.append(el('div', 'empty', 'No figures were extracted. A JATS XML input carries no figure images; a PDF with none is different from a paper with none.')); return; }
+      panel.append(el('p', 'panel-note', 'Each figure as it was cut from the page, and what the vision model read in it. An identifier read off a figure is only trusted when the text also names it.'));
+      const grid = el('div', 'figs');
+      for (const f of figs) {
+        const card = el('div', 'fig');
+        if (f.image) { const src = EXAMPLE ? `figures/${encodeURIComponent(f.image)}` : `/api/audits/${jobId}/figures/${encodeURIComponent(f.image)}`; const a = el('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Open the full figure'; const img = el('img'); img.src = src; img.alt = f.label || f.figure_id; img.loading = 'lazy'; a.append(img); card.append(a); }
+        const body = el('div', 'body');
+        const lab = el('div', 'lab'); lab.append(el('b', '', f.label || f.figure_id), el('span', 'meta', (f.document ? f.document + ', ' : '') + 'page ' + f.page)); body.append(lab);
+        if (f.caption) body.append(el('div', 'cap', f.caption));
+        if (f.read) {
+          const steps = el('div', 'steps');
+          for (const s of (f.workflow_steps || []).slice(0, 8)) steps.append(el('span', '', s));
+          for (const t of (f.tools_named || []).slice(0, 6)) steps.append(el('span', 'tool', t));
+          if (steps.children.length) body.append(steps);
+          const verdict = el('div', 'verdict');
+          verdict.append(pill(f.corroborated.length ? 'ok' : 'dim', `${f.corroborated.length} confirmed by the text`));
+          verdict.append(pill(f.unverified.length ? 'warn' : 'dim', `${f.unverified.length} unverified`));
+          body.append(verdict);
+          body.append(el('div', 'meta', `read by ${f.model}${f.figure_type ? ' · ' + f.figure_type : ''}`));
+        } else body.append(el('div', 'meta', 'not read — the figure channel did not run'));
+        card.append(body); grid.append(card);
+      }
+      panel.append(grid);
+    },
+    renderSupplementsPanel(s, panel) {
+      const sum = s.summary || {};
+      const k = el('div', 'kpis');
+      for (const [n, l] of [[sum.declared ?? 0, 'declared by the article'], [sum.referenced_in_prose ?? 0, 'referenced in the prose'], [sum.deferred_from_methods ?? 0, 'deferred to from Methods'], [sum.received ?? 0, 'supplied with the paper'], [sum.contents_read ?? 0, 'read']]) {
+        const d = el('div', 'kpi'); d.append(el('div', 'n', n), el('div', 'l', l)); k.append(d);
+      }
+      panel.append(k);
+      if (s.inventory === 'inventory_unavailable') panel.append(el('p', 'panel-note', 'A PDF carries no supplement manifest, so which files the paper published could not be listed. This is a limit of the input, not a paper that published none. Drop the supplementary files beside the paper to have them read.'));
+      const received = s.received_files || [];
+      if (received.length) {
+        const g = section('Files supplied with the paper', `(${received.length})`); g.open = true;
+        g.body.append(table(['File', 'Read as', 'Pages', 'Characters', 'Answers to', 'Note'], received.map((r) => [code(r.filename), r.readable ? pill('ok', r.backend) : pill('bad', 'not read'), r.pages || '', r.chars || '', (r.covers || []).join(', '), r.note || '']))); panel.append(g);
+      }
+      const refs = (s.references || []).filter((r) => r.in_methods);
+      if (refs.length) {
+        const covered = new Set(received.filter((r) => r.readable).flatMap((r) => r.covers || []));
+        const g = section('What the Methods defer to', `(${refs.length})`); g.open = true;
+        g.body.append(table(['Supplement', 'Mentions', 'Status'], refs.map((r) => [r.label, r.mentions, covered.has(r.label) ? pill('ok', 'supplied and read') : pill('warn', 'not supplied — outside this audit')]))); panel.append(g);
+      }
+      const declared = s.declared_files || [];
+      if (declared.length) {
+        const g = section('Files the article declares', `(${declared.length})`); g.open = true;
+        g.body.append(table(['Label', 'Title', 'File', 'Kind', 'May carry method detail'], declared.map((d) => [d.label, d.title, code(d.filename), d.kind, d.may_carry_method_detail ? 'yes' : 'no']))); panel.append(g);
+      }
+      if (!received.length && !refs.length && !declared.length) panel.append(el('div', 'empty', 'The paper names no supplementary material and none was supplied.'));
+    },
+    renderReport(md, panel) {
+      if (md) {
+        const b = el('div', 'report-bar'); const btn = el('button', 'btn ghost small'); btn.type = 'button';
+        btn.append('Download PDF'); btn.addEventListener('click', () => $('download').click()); b.append(btn); panel.append(b);
+      }
+      panel.append(el('pre', 'report', md || 'No report was written.'));
+    },
+  };
+  function code(text) { return el('code', '', text); }
+  function pill(cls, text) { return el('span', 'pill ' + cls, text); }
+  function table(headers, rows) {
+    const wrap = el('div', 'scroll'); const t = el('table', 'table');
+    const thead = el('thead'), tr = el('tr'); headers.forEach((h) => tr.append(el('th', '', h))); thead.append(tr); t.append(thead);
+    const tbody = el('tbody');
+    for (const r of rows) { const row = el('tr'); for (const cell of r) { const td = el('td'); if (cell instanceof Node) td.append(cell); else td.textContent = cell ?? ''; row.append(td); } tbody.append(row); }
+    t.append(tbody); wrap.append(t); return wrap;
+  }
+
+  if (EXAMPLE) {
+    job = { id: EXAMPLE.body.id, name: EXAMPLE.body.name };
+    document.querySelector('.wordmark').href = './';
+    $('status-chips').append(el('span', 'chip ok', 'Example audit'));
+    const another = $('another'); another.textContent = 'Audit your own paper';
+    another.replaceWith(Object.assign(el('a', 'btn', 'Audit your own paper'), { href: EXAMPLE.install, target: '_blank', rel: 'noopener' }));
+    const note = el('div', 'notice example-note');
+    note.append(el('b', '', 'This is an example. '), EXAMPLE.note + ' To audit your own paper, run ',
+      el('code', '', 'uv tool install git+https://github.com/Prakyatp/ReproLens'), ' and then ', el('code', '', 'reprolens'), '.');
+    $('result').prepend(note);
+    renderResult(EXAMPLE.body);
+    show('result');
+  } else {
+    loadStatus();
+    show('landing');
+  }
+})();
+</script>
+</body>
+</html>

@@ -25,7 +25,8 @@ from reprolens.documents.base import Figure
 from reprolens.extraction.schema import FigureContents
 from reprolens.llm.cache import ResponseCache
 
-PROMPT_PATH = Path("prompts/figure_v1.md")
+# Shipped inside the package, so an installed ``reprolens`` finds it from any directory.
+PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "figure_v1.md"
 PROMPT_VERSION = "figure_v1"
 
 # Fields holding identifiers, which must be corroborated before they are trusted.
@@ -224,7 +225,109 @@ class AnthropicVlm:
         return response.parsed_output
 
 
-BACKENDS: dict[str, type] = {"ollama": OllamaVlm, "anthropic": AnthropicVlm}
+class OpenAIVlm:
+    """Any server that speaks the OpenAI chat-completions API.
+
+    That is OpenAI itself and most of what people run locally or rent: LM
+    Studio, vLLM, llama.cpp's server, Ollama's ``/v1``, OpenRouter, Groq. The
+    server is ``OPENAI_BASE_URL`` (OpenAI's own when unset) and the key is
+    ``OPENAI_API_KEY``, which a local server usually does not need.
+
+    There is no default model, because there is no model every such server
+    has: the caller names one, and the page says which model read the figures.
+    The schema is asked for through ``response_format``; a server that cannot
+    constrain its output still gets the field list in the prompt, and its
+    answer is validated against the same Pydantic model either way.
+    """
+
+    name = "openai"
+    DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+    def __init__(
+        self,
+        model: str | None = None,
+        base_url: str | None = None,
+        max_tokens: int = 4096,
+        transport=None,
+    ):
+        self.max_tokens = max_tokens
+        self.model = model or os.environ.get("REPROLENS_VLM_MODEL") or ""
+        self.base_url = (
+            base_url or os.environ.get("OPENAI_BASE_URL") or self.DEFAULT_BASE_URL
+        ).rstrip("/")
+        self._transport = transport
+
+    def _client(self):
+        import httpx
+
+        headers = {}
+        if key := os.environ.get("OPENAI_API_KEY"):
+            headers["Authorization"] = f"Bearer {key}"
+        return httpx.Client(
+            base_url=self.base_url, headers=headers, timeout=600, transport=self._transport
+        )
+
+    def unavailable(self) -> str | None:
+        if not self.model:
+            return "no model was named for the openai backend; pass --vlm-model"
+        if self.base_url == self.DEFAULT_BASE_URL and not os.environ.get("OPENAI_API_KEY"):
+            return "OPENAI_API_KEY is not set in the environment"
+        try:
+            with self._client() as client:
+                response = client.get("/models", timeout=10)
+        except Exception as error:  # refused, DNS, TLS
+            return f"no server answered at {self.base_url} ({type(error).__name__})"
+        if response.status_code in (401, 403):
+            return f"{self.base_url} refused the API key (HTTP {response.status_code})"
+        return None
+
+    def read(self, image: bytes, prompt: str) -> FigureContents:
+        schema = FigureContents.model_json_schema()
+        fields = ", ".join(schema.get("properties", {}))
+        content = [
+            {
+                "type": "text",
+                "text": f"{prompt}\n\nAnswer with one JSON object with the keys: {fields}.",
+            },
+            {
+                "type": "image_url",
+                "image_url": {
+                    "url": "data:image/png;base64," + base64.standard_b64encode(image).decode()
+                },
+            },
+        ]
+        body = {
+            "model": self.model,
+            "temperature": 0,
+            # Servers pick their own default output limit, and some (Ollama's
+            # /v1 among them) pick one too small to close a figure's JSON.
+            "max_tokens": self.max_tokens,
+            "messages": [{"role": "user", "content": content}],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "FigureContents", "schema": schema},
+            },
+        }
+        with self._client() as client:
+            response = client.post("/chat/completions", json=body)
+            if response.status_code == 400:
+                # Not every server implements json_schema; ask again for plain JSON.
+                body["response_format"] = {"type": "json_object"}
+                response = client.post("/chat/completions", json=body)
+            response.raise_for_status()
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise ValueError(
+                f"{self.model} ran out of tokens before closing its JSON; "
+                f"the reading is truncated and was discarded"
+            )
+        text = choice["message"]["content"].strip()
+        if text.startswith("```"):
+            text = text.split("\n", 1)[1].rsplit("```", 1)[0]
+        return FigureContents.model_validate(json.loads(text)).deduplicated()
+
+
+BACKENDS: dict[str, type] = {"ollama": OllamaVlm, "anthropic": AnthropicVlm, "openai": OpenAIVlm}
 
 
 def get_backend(name: str, model: str | None = None) -> VlmBackend:

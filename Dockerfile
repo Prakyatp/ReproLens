@@ -29,7 +29,6 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY audit.py ./
 COPY reprolens ./reprolens
 COPY app ./app
-COPY prompts ./prompts
 
 RUN useradd --create-home reprolens && chown -R reprolens /app
 USER reprolens
