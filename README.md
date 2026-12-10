@@ -17,6 +17,11 @@
 </p>
 
 <p align="center">
+  <a href="https://prakyatp.github.io/ReproLens/example/"><b>Try the example audit in your browser →</b></a><br>
+  <sub>The real result page for one paper, nothing to install. To audit your own, see the <a href="#quickstart">quickstart</a>.</sub>
+</p>
+
+<p align="center">
   <img src="docs/demo.gif" alt="Dropping in a paper, running the audit, and reading the result" width="90%">
 </p>
 
@@ -198,6 +203,7 @@ reprolens/reporting/     view model and Markdown report
 benchmark/               ground truth (Tier 1) and worksheets (Tier 2)
 docs/design-notes.md     why each rule is the way it is
 docs/blueprint.md        the original plan
+docs/example/            the online example, built by scripts/build_example.py
 ```
 
 ## Development

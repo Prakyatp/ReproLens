@@ -184,6 +184,7 @@
     background: var(--warn-soft); color: var(--ink); border: 1px solid transparent; margin-top: 14px;
   }
   .notice.bad { background: var(--bad-soft); }
+  .example-note { background: var(--accent-soft); margin: 20px 0 0; }
   .notice code { font-size: 0.9em; }
   .privacy { color: var(--ink-3); font-size: 12.5px; line-height: 1.6; margin: 4px 0 0; }
   footer.foot { border-top: 1px solid var(--line); margin-top: 56px; }
@@ -619,6 +620,9 @@
   let reportMarkdown = '';
 
   // ---------------- views ----------------
+  // A static copy of this page (the online example) carries one finished
+  // audit in window.REPROLENS_EXAMPLE and has no server behind it.
+  const EXAMPLE = window.REPROLENS_EXAMPLE || null;
   const views = ['landing', 'running', 'result'];
   function show(name) {
     for (const v of views) $(v).hidden = v !== name;
@@ -700,7 +704,7 @@
   $('another').addEventListener('click', reset);
   $('download').addEventListener('click', () => {
     if (!job) return;
-    const a = el('a'); a.href = `/api/audits/${job.id}/report.pdf`; a.download = '';
+    const a = el('a'); a.href = EXAMPLE ? EXAMPLE.pdf : `/api/audits/${job.id}/report.pdf`; a.download = '';
     document.body.append(a); a.click(); a.remove();
   });
   $('cancel').addEventListener('click', async () => { if (job) await fetch(`/api/audits/${job.id}`, { method: 'DELETE' }); reset(); });
@@ -1051,7 +1055,7 @@
       const grid = el('div', 'figs');
       for (const f of figs) {
         const card = el('div', 'fig');
-        if (f.image) { const src = `/api/audits/${jobId}/figures/${encodeURIComponent(f.image)}`; const a = el('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Open the full figure'; const img = el('img'); img.src = src; img.alt = f.label || f.figure_id; img.loading = 'lazy'; a.append(img); card.append(a); }
+        if (f.image) { const src = EXAMPLE ? `figures/${encodeURIComponent(f.image)}` : `/api/audits/${jobId}/figures/${encodeURIComponent(f.image)}`; const a = el('a'); a.href = src; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Open the full figure'; const img = el('img'); img.src = src; img.alt = f.label || f.figure_id; img.loading = 'lazy'; a.append(img); card.append(a); }
         const body = el('div', 'body');
         const lab = el('div', 'lab'); lab.append(el('b', '', f.label || f.figure_id), el('span', 'meta', (f.document ? f.document + ', ' : '') + 'page ' + f.page)); body.append(lab);
         if (f.caption) body.append(el('div', 'cap', f.caption));
@@ -1114,8 +1118,22 @@
     t.append(tbody); wrap.append(t); return wrap;
   }
 
-  loadStatus();
-  show('landing');
+  if (EXAMPLE) {
+    job = { id: EXAMPLE.body.id, name: EXAMPLE.body.name };
+    document.querySelector('.wordmark').href = './';
+    $('status-chips').append(el('span', 'chip ok', 'Example audit'));
+    const another = $('another'); another.textContent = 'Audit your own paper';
+    another.replaceWith(Object.assign(el('a', 'btn', 'Audit your own paper'), { href: EXAMPLE.install, target: '_blank', rel: 'noopener' }));
+    const note = el('div', 'notice example-note');
+    note.append(el('b', '', 'This is an example. '), EXAMPLE.note + ' To audit your own paper, run ',
+      el('code', '', 'uv tool install git+https://github.com/Prakyatp/ReproLens'), ' and then ', el('code', '', 'reprolens'), '.');
+    $('result').prepend(note);
+    renderResult(EXAMPLE.body);
+    show('result');
+  } else {
+    loadStatus();
+    show('landing');
+  }
 })();
 </script>
 </body>
